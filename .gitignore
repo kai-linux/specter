@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Build artifacts
+dist/
+build/
+
+# Local specter state at the repository root (the fixture keeps its own).
+# The legacy directory stays ignored so an unmigrated checkout stays clean.
+/.specter/local/
+/.delivery/
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# Local tooling caches
+.pip-cache/
+
+# Local release smoke directories
+.wheel-e2e/
+.wheel-venv/
+.wheel-smoke/
+.smoke/

@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "work_order_id": "wo-20261201-refunds",
+  "created_at": "2026-12-01T09:30:00Z",
+  "updated_at": "2026-12-01T09:45:00Z",
+  "source": {
+    "kind": "intent",
+    "ref": "INT-42",
+    "url": "https://jira.example.com/browse/INT-42"
+  },
+  "owner": {
+    "name": "Kai",
+    "team": "Delivery"
+  },
+  "repository": {
+    "provider": "bitbucket",
+    "url": "https://bitbucket.example.com/scm/proj/refunds.git",
+    "project": "PROJ",
+    "slug": "refunds",
+    "base_branch": "main"
+  },
+  "goal": "Allow customers to request a refund within 14 days of purchase without contacting support.",
+  "non_goals": [
+    "Partial refunds",
+    "Multi-currency refunds",
+    "Refunds older than 14 days"
+  ],
+  "constraints": [
+    "No database schema migration",
+    "Keep the existing refunds API backward compatible",
+    "Tests must run with the repository's existing test command"
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "statement": "WHEN a customer requests a refund within 14 days of purchase, THE service SHALL accept the request and return a refund identifier.",
+      "format": "ears",
+      "priority": "must",
+      "verification": {
+        "kind": "test",
+        "ref": "tests/test_refunds.py::test_accepts_within_window"
+      }
+    },
+    {
+      "id": "AC-2",
+      "statement": "IF a customer requests a refund after 14 days, THEN THE service SHALL reject the request with a stable error code.",
+      "format": "ears",
+      "priority": "must",
+      "verification": {
+        "kind": "test",
+        "ref": "tests/test_refunds.py::test_rejects_outside_window"
+      }
+    },
+    {
+      "id": "AC-3",
+      "statement": "WHILE a refund request is being processed, THE service SHALL not create duplicate refunds for the same purchase.",
+      "format": "ears",
+      "priority": "must",
+      "verification": {
+        "kind": "test",
+        "ref": "tests/test_refunds.py::test_is_idempotent"
+      }
+    }
+  ],
+  "test_plan": {
+    "commands": [
+      {
+        "id": "cmd-test",
+        "argv": ["python", "-m", "pytest", "-q"],
+        "timeout_seconds": 600,
+        "expect": "pass"
+      },
+      {
+        "id": "cmd-lint",
+        "argv": ["python", "-m", "ruff", "check", "."],
+        "timeout_seconds": 120,
+        "expect": "pass"
+      }
+    ],
+    "red_green_required": true,
+    "acceptance_map": [
+      {
+        "criterion": "AC-1",
+        "commands": ["cmd-test"],
+        "test_paths": ["tests/test_refunds.py"]
+      },
+      {
+        "criterion": "AC-2",
+        "commands": ["cmd-test"],
+        "test_paths": ["tests/test_refunds.py"]
+      },
+      {
+        "criterion": "AC-3",
+        "commands": ["cmd-test"],
+        "test_paths": ["tests/test_refunds.py"]
+      }
+    ]
+  },
+  "risks": [
+    {
+      "id": "R-1",
+      "description": "A race between two refund requests can create duplicates.",
+      "severity": "high",
+      "mitigation": "Use the existing purchase-level lock and add an idempotency test."
+    },
+    {
+      "id": "R-2",
+      "description": "The 14-day boundary can behave differently in time zones.",
+      "severity": "medium",
+      "mitigation": "Compute the deadline in UTC and test the exact boundary."
+    }
+  ],
+  "security_privacy": [
+    {
+      "id": "SP-1",
+      "concern": "Refund responses may leak another customer's purchase identifier.",
+      "mitigation": "Authorize by customer id and add a negative cross-customer test."
+    }
+  ],
+  "handoff": {
+    "tracker": "jira",
+    "project_key": "PROJ",
+    "issue_type": "Task",
+    "labels": ["agent-os", "specter"],
+    "components": ["delivery"],
+    "confluence_space": "ENG",
+    "page_title": "Specter spec: refunds",
+    "code_host": "bitbucket",
+    "branch_pattern": "feature/{work_order_id}",
+    "pr_target": "main"
+  },
+  "execution": {
+    "adapter": "agent-os",
+    "runner": "opencode",
+    "agent": "builder",
+    "timeout_seconds": 3600,
+    "worktree_required": true
+  },
+  "approval": {
+    "by": "Kai",
+    "at": "2026-12-01T09:45:00Z",
+    "spec_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "hash_algorithm": "sha256"
+  },
+  "artifacts": {
+    "brief": ".specter/orders/wo-20261201-refunds/brief.md",
+    "design": ".specter/orders/wo-20261201-refunds/design.md",
+    "tasks": ".specter/orders/wo-20261201-refunds/tasks.json",
+    "test_plan": ".specter/orders/wo-20261201-refunds/test-plan.json",
+    "spec_bundle": ".specter/orders/wo-20261201-refunds/spec-bundle.json"
+  },
+  "extensions": {}
+}

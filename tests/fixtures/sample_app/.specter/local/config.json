@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "project": {
+    "name": "sample-app",
+    "language": "python"
+  },
+  "commands": {
+    "test": ["pytest", "-q"],
+    "lint": ["ruff", "check", "."]
+  },
+  "limits": {
+    "command_timeout_seconds": 600,
+    "max_output_bytes": 200000
+  }
+}

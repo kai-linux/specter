@@ -1,0 +1,13 @@
+[project]
+name = "sample-app"
+version = "0.1.0"
+description = "A tiny sample application used by specter's end-to-end tests."
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100

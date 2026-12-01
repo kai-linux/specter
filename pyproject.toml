@@ -1,0 +1,82 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "specter"
+dynamic = ["version"]
+description = "A local, auditable workflow for taking a feature from brief to verified code."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+authors = [{ name = "The Specter authors" }]
+keywords = ["workflow", "verification", "cli", "agents", "tdd"]
+classifiers = [
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = []
+
+[project.scripts]
+specter = "specter.cli:main"
+# Deprecated alias, kept for one release after the rename.
+deliver = "specter.cli:main"
+
+[project.optional-dependencies]
+dev = [
+  "build>=1.2",
+  "mypy>=1.13",
+  "pytest>=8.3",
+  "ruff>=0.8",
+]
+
+[tool.hatch.version]
+path = "src/specter/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/specter"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"plugin" = "specter/plugin"
+"schemas" = "specter/schemas"
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/.github",
+  "/docs",
+  "/plugin",
+  "/schemas",
+  "/src/specter",
+  "/tests",
+  "/LICENSE",
+  "/PROVENANCE.md",
+  "/README.md",
+  "/SECURITY.md",
+  "/implementation-plan.md",
+  "/pyproject.toml",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src"]
+
+[tool.coverage.run]
+branch = true
+source = ["specter"]
