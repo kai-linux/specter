@@ -162,11 +162,12 @@ built wheel. The sdist contains the schema at
 
 ## Residual verification notes
 
-- The Opencode CLI was available for a structural smoke test. With a temporary
-  data directory, `opencode debug agents` discovered the bundled planner,
-  builder, reviewer, and grill reviewer, and Opencode's config discovery saw
-  the installed `.opencode` directory. The full in-editor acceptance in
-  `docs/opencode-plugin.md` still needs a human with a configured model.
+- The Opencode acceptance was completed on 2026-12-01 with Opencode v2.4.3
+  and the free `opencode/deepseek-v4.1-flash-free` model. `opencode debug
+  agents` discovered all four bundled agents, and a non-interactive
+  `opencode run` loaded the `specter-status` skill, invoked
+  `specter status add-discount --json`, and returned the expected draft-stage
+  report. The skill was loaded from the installed `.opencode` bundle.
 - The GitHub Actions workflow has since run green on Ubuntu for the 0.2.0
   release, including the wheel/sdist build and plugin smoke test.
 - The initial implementation was not committed or tagged by the implementing
