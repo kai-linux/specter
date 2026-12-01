@@ -1,0 +1,11 @@
+# Specter has no runtime dependencies.
+#
+# This installs the project from this checkout. Run it from the repository root:
+#   python3.12 -m venv .venv
+#   . .venv/bin/activate
+#   python -m pip install --upgrade pip
+#   python -m pip install -r requirements.txt
+#
+# For an offline or UBI8 host, install the release wheel instead:
+#   python -m pip install --no-index specter-0.1.0-py3-none-any.whl
+.

@@ -61,6 +61,23 @@ python -m pip install .
 specter --version
 ```
 
+### Install from a clone on a server
+
+`requirements.txt` installs the checkout itself and is meant to be run from the
+repository root:
+
+```bash
+git clone --branch v0.1.0 --depth 1 <repository-url> specter
+cd specter
+python3.12 -m venv /opt/specter/venv
+/opt/specter/venv/bin/python -m pip install --upgrade pip
+/opt/specter/venv/bin/python -m pip install -r requirements.txt
+/opt/specter/venv/bin/specter --version
+```
+
+Specter is not published on PyPI for v0.1; use the clone, a source install, or
+the wheel attached to the release.
+
 To install a built wheel:
 
 ```bash
