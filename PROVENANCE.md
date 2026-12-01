@@ -88,6 +88,7 @@ another delivery tool.
   skills, and local state directory to Specter (`specter`, `specter-*`,
   `.specter/local/`). Kept a deprecated `deliver` console alias and added
   `specter migrate` for projects that still have `.delivery/` state.
+- 2026-12-01: CI now targets Ubuntu/Linux only; Windows is not a supported target.
 - 2026-12-01: Wired the hash-chained audit ledger into approvals, handoff, and
   verification (`specter ledger verify`), added the compile/handoff/
   verify-work-order Opencode skills, and added loopback HTTP shape tests for the
@@ -141,7 +142,7 @@ sdist contains the schema at `schemas/work-order.schema.json`.
   and by tests, and `install-plugin` was smoke-tested from the built wheel. The
   manual in-editor acceptance in `docs/opencode-plugin.md` still needs to be
   performed by a human with Opencode installed.
-- The GitHub Actions matrix for Ubuntu, macOS, and Windows is configured but was
+- The GitHub Actions matrix for Ubuntu (the target platform) is configured but was
   not executed from this local session. Local checks ran on macOS.
 - No commit, push, tag, or publication was performed. The owner asked for
   implementation, not for release.

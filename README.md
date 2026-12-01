@@ -47,7 +47,7 @@ From this repository:
 
 ```bash
 python3.12 -m venv .venv
-. .venv/bin/activate          # Windows: .venv\Scripts\activate
+. .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 specter init
@@ -268,7 +268,7 @@ agent permissions, and a smoke test.
 
 ```bash
 python3.12 -m venv .venv
-. .venv/bin/activate          # Windows: .venv\Scripts\activate
+. .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 python -m ruff check .

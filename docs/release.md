@@ -55,7 +55,7 @@ rm -rf dist
 python -m build
 ```
 
-The GitHub Actions workflow runs the test matrix on Ubuntu, macOS, and Windows
+The GitHub Actions workflow runs the test matrix on Ubuntu (the target platform)
 with Python 3.12, plus the wheel/sdist build and a wheel smoke test on Ubuntu.
 
 ## Manual acceptance
@@ -80,4 +80,4 @@ git push origin v0.1.0
 ```
 
 The release checklist in the implementation plan is satisfied only after the
-three-OS CI run is green and the wheel smoke test has passed.
+Linux CI run is green and the wheel smoke test has passed.

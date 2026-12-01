@@ -106,10 +106,9 @@ to use it safely.
 
 ## Filesystem permissions
 
-On POSIX systems, `.specter/local/`, `.opencode/` destinations, and feature
-directories are created with mode `0700`; generated files use `0600`. Windows
-ACLs are inherited from the project and are not audited by `specter`. Run
-`specter doctor` to see permission warnings.
+On the supported Linux platform, `.specter/local/`, `.opencode/` destinations,
+and feature directories are created with mode `0700`; generated files use
+`0600`. Run `specter doctor` to see permission warnings.
 
 ## Secret leakage response
 

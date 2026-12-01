@@ -62,9 +62,8 @@ unblock the feature if needed, and re-run verification.
 - Do not let an agent add arbitrary commands without a human review.
 - Commands inherit the current environment so they can use virtualenvs and
   credentials. The CLI does not write the environment to logs.
-- A timeout kills the whole process group on POSIX and uses `taskkill /T` on
-  Windows. Long-running children that detach themselves may survive; avoid
-  commands that daemonise.
+- A timeout kills the whole process group. Long-running children that detach
+  themselves may survive; avoid commands that daemonise.
 - `--cwd` must resolve inside the project root.
 
 ## Path and filesystem protections
@@ -77,8 +76,7 @@ unblock the feature if needed, and re-run verification.
   symlinks.
 - Files with multiple hard links are rejected for state/evidence handling;
   `verify` also rejects them in feature artifacts.
-- Generated files are owner-only on POSIX (`0700` directories, `0600` files).
-  Windows ACLs follow the project directory; the CLI does not audit them.
+- Generated files are owner-only (`0700` directories, `0600` files).
 - Atomic writes use a temporary file in the target directory, `fsync`, and
   `os.replace`. A crash leaves the previous document intact.
 
