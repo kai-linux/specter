@@ -140,6 +140,5 @@ python -m build
 ```
 
 The exact final counts and packaging outputs are recorded in the release
-checklist and the final report. CI is configured for Ubuntu (the target platform)
-on Python 3.12; cross-OS execution is delegated to that workflow rather than
-being claimed from a single local run.
+checklist and the final report. CI has run green on Ubuntu (the target platform)
+on Python 3.12, including the wheel/sdist build and plugin smoke test.

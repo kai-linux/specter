@@ -278,7 +278,8 @@ security/privacy hashes.
 ## Non-goals (v0.2)
 
 - No autonomous commits, pushes, pull requests, or merges.
-- No issue-tracker, wiki, chat, or CI integration.
+- No tracker workflow transitions, chat, or CI integration; tracker writes are
+  limited to the explicit `handoff` adapters.
 - No multi-repository orchestration.
 - No code graph, cost tracking, or analytics.
 - No unattended auto-approval.

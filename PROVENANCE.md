@@ -162,12 +162,12 @@ built wheel. The sdist contains the schema at
 
 ## Residual verification notes
 
-- The Opencode host was not installed on the implementation machine. The bundle
-  structure and frontmatter were validated against the public V2 documentation
-  and by tests, and `install-plugin` was smoke-tested from the built wheel. The
-  manual in-editor acceptance in `docs/opencode-plugin.md` still needs to be
-  performed by a human with Opencode installed.
-- The GitHub Actions matrix for Ubuntu (the target platform) is configured but was
-  not executed from this local session. Local checks ran on macOS.
-- No commit, push, tag, or publication was performed. The owner asked for
-  implementation, not for release.
+- The Opencode CLI was available for a structural smoke test. With a temporary
+  data directory, `opencode debug agents` discovered the bundled planner,
+  builder, reviewer, and grill reviewer, and Opencode's config discovery saw
+  the installed `.opencode` directory. The full in-editor acceptance in
+  `docs/opencode-plugin.md` still needs a human with a configured model.
+- The GitHub Actions workflow has since run green on Ubuntu for the 0.2.0
+  release, including the wheel/sdist build and plugin smoke test.
+- The initial implementation was not committed or tagged by the implementing
+  agent; release commits and tags were added later at the owner's direction.
