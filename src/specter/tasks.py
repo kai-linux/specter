@@ -380,7 +380,7 @@ def change_status(
         return task
     if task.status == "done":
         raise StateError(
-            f"task {task_id!r} is done; done tasks are terminal in v0.1",
+            f"task {task_id!r} is done; done tasks are terminal in this release",
             hint="add a new task for additional work",
         )
     if status == "in_progress":

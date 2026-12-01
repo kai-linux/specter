@@ -255,8 +255,8 @@ def reject_hardlink(path: Path, *, label: str) -> None:
     """Reject a state-bearing file with multiple hard links.
 
     Atomic writes would replace the directory entry without propagating to the
-    other link, but reads could still observe content created elsewhere. For
-    v0.1 such files are treated as tampering.
+    other link, but reads could still observe content created elsewhere. Such files
+    are treated as tampering.
     """
 
     try:

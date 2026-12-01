@@ -12,7 +12,7 @@ Opencode discovers Markdown skills and agents in `.opencode/`.
   environment and install with pip:
   `python3.12 -m venv .venv && . .venv/bin/activate && python -m pip install .`
   You can also install the built wheel with
-  `python -m pip install dist/specter-0.1.0-py3-none-any.whl`.
+  `python -m pip install dist/specter-0.2.0-py3-none-any.whl`.
 - Opencode V2. The bundle was written against the public V2 documentation for
   [skills](https://opencode.ai/docs/skills/),
   [agents](https://opencode.ai/docs/agents/),

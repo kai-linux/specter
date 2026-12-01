@@ -237,7 +237,7 @@ def feature_status(root: Path, config: Config, slug: str) -> dict[str, Any]:
     if test_records and test_records[0].get("result") == "pass":
         warnings.append(
             "the first recorded test run was green; no failing run was recorded before it "
-            "(allowed in v0.1, but weak TDD evidence)"
+            "(allowed, but weak TDD evidence)"
         )
 
     active_task = next_task(tasks_document) if tasks_document is not None else None

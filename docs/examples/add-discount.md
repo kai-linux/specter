@@ -141,7 +141,7 @@ all tasks done and latest test passed: stage -> built
 
 Trying `task set ... --status done` before a passing test exits 1 and leaves the
 task in progress. A green run before any red run is recorded and reported as a
-status warning, but is allowed in v0.1.
+status warning, but is allowed with a weak-evidence note.
 
 ## 6. Independent review and verification
 

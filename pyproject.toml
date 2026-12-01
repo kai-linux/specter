@@ -9,7 +9,7 @@ description = "A local, auditable workflow for taking a feature from brief to ve
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
-authors = [{ name = "The Specter authors" }]
+authors = [{ name = "Kai Libicher" }]
 keywords = ["workflow", "verification", "cli", "agents", "tdd"]
 classifiers = [
   "Environment :: Console",
@@ -58,7 +58,6 @@ include = [
   "/README.md",
   "/requirements.txt",
   "/SECURITY.md",
-  "/implementation-plan.md",
   "/pyproject.toml",
 ]
 

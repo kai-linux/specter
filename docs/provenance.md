@@ -4,13 +4,14 @@
 - Implementer: DeepSeek Harness agent (lead), working for Kai
 - Project: Specter, a local feature-delivery CLI and Opencode
   skill/agent bundle
-- Independent implementation of the functional plan in
-  [`implementation-plan.md`](../implementation-plan.md). No existing
-  implementation of this concept was opened, searched for, or copied.
+- Independent implementation of the functional plan for the initial build,
+  retained in Git history as design provenance. No existing implementation of
+  this concept was opened, searched for, or copied.
 
 ## Sources
 
-- The functional implementation plan in this repository.
+- The functional implementation plan for the initial build (retained in Git
+  history).
 - Public Python 3.12 documentation for `argparse`, `subprocess`, `pathlib`,
   `dataclasses`, `json`, `hashlib`, `datetime`, `importlib.resources`, and the
   `unittest`/`pytest` ecosystem.

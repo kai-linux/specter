@@ -67,7 +67,7 @@ specter --version
 repository root:
 
 ```bash
-git clone --branch v0.1.0 --depth 1 <repository-url> specter
+git clone --branch v0.2.0 --depth 1 <repository-url> specter
 cd specter
 python3.12 -m venv /opt/specter/venv
 /opt/specter/venv/bin/python -m pip install --upgrade pip
@@ -75,13 +75,13 @@ python3.12 -m venv /opt/specter/venv
 /opt/specter/venv/bin/specter --version
 ```
 
-Specter is not published on PyPI for v0.1; use the clone, a source install, or
+Specter is not published on PyPI for v0.2; use the clone, a source install, or
 the wheel attached to the release.
 
 To install a built wheel:
 
 ```bash
-python -m pip install dist/specter-0.1.0-py3-none-any.whl
+python -m pip install dist/specter-0.2.0-py3-none-any.whl
 ```
 
 In an existing project:
@@ -275,7 +275,7 @@ agent permissions, and a smoke test. The `specter-grill` skill dispatches the
 read-only `specter-grill-reviewer` before the owner approves the spec and
 security/privacy hashes.
 
-## Non-goals (v0.1)
+## Non-goals (v0.2)
 
 - No autonomous commits, pushes, pull requests, or merges.
 - No issue-tracker, wiki, chat, or CI integration.

@@ -4,11 +4,13 @@
 - Implementer: DeepSeek Harness agent (lead), working for Kai
 - Project: Specter, a local feature-delivery CLI and Opencode
   skill/agent bundle
-- Basis: the functional plan in [`implementation-plan.md`](implementation-plan.md)
+- Basis: the functional plan for the initial implementation, retained in Git
+  history as design provenance.
 
 ## Sources
 
-- The functional implementation plan in this repository.
+- The functional implementation plan for the initial build (retained in Git
+  history).
 - Public Python 3.12 documentation for the standard library modules used here.
 - Public pytest documentation.
 - Public JSON Schema 2020-12 documentation for the field constraints supplied in
@@ -141,23 +143,22 @@ Environment: macOS, CPython 3.12.16, virtual environment created with
 python -m ruff check .             pass
 python -m ruff format --check .    pass
 python -m mypy src                 pass (34 source files)
-python -m pytest                   325 passed
+python -m pytest                   340 passed
 python -m build                    wheel + sdist built
 specter work-order validate --path docs/examples/work-order.json --json
                                     []
 python -m venv /tmp/specter-wheel-venv
 /tmp/specter-wheel-venv/bin/python -m pip install --no-index \
-  dist/specter-0.1.0-py3-none-any.whl
+  dist/specter-0.2.0-py3-none-any.whl
 /tmp/specter-wheel-venv/bin/specter --version
-                                    specter 0.1.0
+                                    specter 0.2.0
 ```
 
 The wheel was also smoke-tested for `init`, `new`, `status`, `install-plugin`,
-and `work-order validate`; the bundled thirteen skills, three agents (the
-initial build), and `specter/schemas/work-order.schema.json` were present in the
-built wheel. The current bundle adds the grill reviewer and three templates; see
-the decision log. The
-sdist contains the schema at `schemas/work-order.schema.json`.
+and `work-order validate`; the bundled thirteen skills, four agents, three
+templates, and `specter/schemas/work-order.schema.json` were present in the
+built wheel. The sdist contains the schema at
+`schemas/work-order.schema.json`.
 
 ## Residual verification notes
 

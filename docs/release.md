@@ -30,8 +30,8 @@ python -m build
 Expected artifact names:
 
 ```text
-dist/specter-0.1.0-py3-none-any.whl
-dist/specter-0.1.0.tar.gz
+dist/specter-0.2.0-py3-none-any.whl
+dist/specter-0.2.0.tar.gz
 ```
 
 Verify the wheel in a clean environment:
@@ -39,7 +39,7 @@ Verify the wheel in a clean environment:
 ```bash
 python3.12 -m venv wheel-venv
 wheel-venv/bin/python -m pip install --no-index \
-  dist/specter-0.1.0-py3-none-any.whl
+  dist/specter-0.2.0-py3-none-any.whl
 wheel-venv/bin/specter --version
 wheel-venv/bin/specter work-order validate --path docs/examples/work-order.json --json
 mkdir -p wheel-smoke
@@ -77,9 +77,10 @@ with Python 3.12, plus the wheel/sdist build and a wheel smoke test on Ubuntu.
 Do not commit, push, or tag until the owner explicitly asks. When instructed:
 
 ```bash
-git tag -a v0.1.0 -m "specter v0.1.0"
-git push origin v0.1.0
+git tag -a v0.2.0 -m "specter v0.2.0"
+git push origin v0.2.0
 ```
 
-The release checklist in the implementation plan is satisfied only after the
-Linux CI run is green and the wheel smoke test has passed.
+The release is ready only after the Linux CI run is green, the wheel smoke
+test has passed, and the tag tree contains no internal names or planning
+artifacts.
