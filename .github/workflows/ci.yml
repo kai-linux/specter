@@ -54,7 +54,7 @@ jobs:
       - name: Smoke-test the wheel
         run: |
           python -m venv wheel-venv
-          wheel-venv/bin/python -m pip install --no-index dist/specter-0.1.0-py3-none-any.whl
+          wheel-venv/bin/python -m pip install --no-index dist/specter-*.whl
           wheel-venv/bin/specter --version
           wheel-venv/bin/specter work-order validate --path docs/examples/work-order.json --json
       - name: Smoke-test the bundled plugin in the wheel
@@ -63,6 +63,8 @@ jobs:
           wheel-venv/bin/specter install-plugin --target wheel-smoke
           test -f wheel-smoke/.opencode/skills/specter-verify/SKILL.md
           test -f wheel-smoke/.opencode/agents/reviewer.md
+          test -f wheel-smoke/.opencode/agents/specter-grill-reviewer.md
+          test -f wheel-smoke/.opencode/templates/specter/brief.md
       - uses: actions/upload-artifact@v4
         with:
           name: dist
