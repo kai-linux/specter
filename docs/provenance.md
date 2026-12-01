@@ -87,6 +87,8 @@ from another delivery tool.
 - 2026-12-01: Renamed the distribution, package, command, Opencode skills, and
   local state directory to Specter (`specter`, `specter-*`, `.specter/local/`),
   keeping a deprecated `deliver` console alias and adding `specter migrate`.
+- 2026-12-01: Added a fake-tracker, fake-agent end-to-end suite for the
+  grill/compile -> handoff -> verify-work-order contract path.
 - 2026-12-01: Added the contract-layer CLI: `grill`, `compile`, `handoff`, and
   `verify-work-order`, with dry-run tracker adapters and red/green evidence checks.
 - 2026-12-01: Added the work-order v1 loader, deterministic validator, canonical

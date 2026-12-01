@@ -88,6 +88,9 @@ another delivery tool.
   skills, and local state directory to Specter (`specter`, `specter-*`,
   `.specter/local/`). Kept a deprecated `deliver` console alias and added
   `specter migrate` for projects that still have `.delivery/` state.
+- 2026-12-01: Added the contract end-to-end suite: both producers (grill and
+  compile) feed a file handoff, a scripted red/green executor, and the
+  `verify-work-order` gate, including green-only and changed-test failures.
 - 2026-12-01: Added the contract-layer commands: deterministic grill sessions
   (`grill start/next/record/check/finalize`), the local-feature spec compiler
   (`compile`), tracker handoff orchestration with file/Jira/Confluence/GitHub
@@ -111,7 +114,7 @@ Environment: macOS, CPython 3.12.16, virtual environment created with
 python -m ruff check .             pass
 python -m ruff format --check .    pass
 python -m mypy src                 pass (33 source files)
-python -m pytest                   316 passed
+python -m pytest                   319 passed
 python -m build                    wheel + sdist built
 specter work-order validate --path docs/examples/work-order.json --json
                                     []
