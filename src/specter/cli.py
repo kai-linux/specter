@@ -50,6 +50,7 @@ from specter.grill import (
     next_question,
     question_payload,
     record_answer,
+    record_review,
     start_session,
 )
 from specter.grill import (
@@ -192,7 +193,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     install_parser = subparsers.add_parser(
         "install-plugin",
-        help="install the bundled Opencode skills and agents into .opencode/",
+        help="install the bundled Opencode skills, agents, and templates into .opencode/",
     )
     install_parser.add_argument(
         "--target",
@@ -250,7 +251,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     grill_parser = subparsers.add_parser("grill", help="run a requirements grill session")
     grill_subparsers = grill_parser.add_subparsers(
-        dest="grill_command", required=True, metavar="{start,next,record,check,finalize}"
+        dest="grill_command", required=True, metavar="{start,next,record,review,check,finalize}"
     )
     grill_start = grill_subparsers.add_parser("start", help="start a grill session")
     grill_start.add_argument("--intent", required=True, help="the intent in the owner's words")
@@ -276,6 +277,21 @@ def build_parser() -> argparse.ArgumentParser:
     _add_json(grill_record)
     grill_record.set_defaults(handler=_cmd_grill_record)
 
+    grill_review = grill_subparsers.add_parser(
+        "review", help="record the adversarial review result"
+    )
+    grill_review.add_argument("--session", required=True)
+    grill_review.add_argument("--reviewer", default="specter-grill-reviewer", help="reviewer name")
+    grill_review.add_argument("--overall", required=True, choices=("PASS", "FAIL", "INCONCLUSIVE"))
+    grill_review.add_argument(
+        "--findings-file",
+        help="JSON file containing the reviewer's findings array",
+    )
+    grill_review.add_argument("--accepted-by", help="owner accepting a non-PASS review")
+    grill_review.add_argument("--accepted-reason", help="why the unresolved finding is accepted")
+    _add_json(grill_review)
+    grill_review.set_defaults(handler=_cmd_grill_review)
+
     grill_check = grill_subparsers.add_parser("check", help="validate session completeness")
     grill_check.add_argument("--session", required=True)
     _add_json(grill_check)
@@ -286,6 +302,11 @@ def build_parser() -> argparse.ArgumentParser:
     grill_finalize.add_argument("--by", required=True, help="approving owner name")
     grill_finalize.add_argument(
         "--confirm-hash", required=True, help="the exact approved spec hash"
+    )
+    grill_finalize.add_argument(
+        "--confirm-security-hash",
+        required=True,
+        help="the exact approved security/privacy hash",
     )
     _add_json(grill_finalize)
     grill_finalize.set_defaults(handler=_cmd_grill_finalize)
@@ -1002,6 +1023,7 @@ def _cmd_install_plugin(args: argparse.Namespace, _command_args: list[str]) -> i
         f"Installed Opencode plugin bundle into {result.target}",
         f"  skills: {result.skills}",
         f"  agents: {result.agents}",
+        f"  templates: {result.templates}",
         f"  written: {len(result.installed)}",
         f"  unchanged: {len(result.unchanged)}",
         "",
@@ -1014,6 +1036,7 @@ def _cmd_install_plugin(args: argparse.Namespace, _command_args: list[str]) -> i
             "target": result.target,
             "skills": result.skills,
             "agents": result.agents,
+            "templates": result.templates,
             "installed": result.installed,
             "unchanged": result.unchanged,
             "conflicts_replaced": result.conflicts_replaced,
@@ -1106,6 +1129,50 @@ def _cmd_grill_record(args: argparse.Namespace, _command_args: list[str]) -> int
     return 0
 
 
+def _cmd_grill_review(args: argparse.Namespace, _command_args: list[str]) -> int:
+    root = contract_root(Path.cwd())
+    findings: list[dict[str, object]] = []
+    if args.findings_file:
+        path = Path(args.findings_file).expanduser()
+        if not path.is_absolute():
+            path = Path.cwd() / path
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except OSError as exc:
+            raise ConfigError(f"could not read findings file: {exc}") from exc
+        except json.JSONDecodeError as exc:
+            raise ConfigError(f"findings file is not valid JSON: {exc.msg}") from exc
+        if not isinstance(payload, list):
+            raise ConfigError("findings file must contain a JSON array")
+        findings = payload
+    result = record_review(
+        root,
+        args.session,
+        reviewer=args.reviewer,
+        overall=args.overall,
+        findings=findings,
+        accepted_by=args.accepted_by,
+        accepted_reason=args.accepted_reason,
+    )
+    review = result["review"]
+    human = [
+        f"Recorded {review['overall']} review for {args.session}",
+        f"  reviewer: {review['reviewer']}",
+        f"  findings hash: {review['findings_hash']}",
+    ]
+    if review["accepted_by"]:
+        human.append(f"  accepted by {review['accepted_by']}: {review['accepted_reason']}")
+    _emit(
+        {
+            "session_id": args.session,
+            "review": review,
+        },
+        json_mode=args.json,
+        human=human,
+    )
+    return 0
+
+
 def _cmd_grill_check(args: argparse.Namespace, _command_args: list[str]) -> int:
     root = contract_root(Path.cwd())
     checked = check_session(root, args.session)
@@ -1116,6 +1183,8 @@ def _cmd_grill_check(args: argparse.Namespace, _command_args: list[str]) -> int:
         "status": checked["status"],
         "findings": checked["findings"],
         "spec_hash": checked["spec_hash"],
+        "security_privacy_hash": checked["security_privacy_hash"],
+        "review": checked["review"],
         "work_order_id": checked["work_order_id"],
         "next_question": question_payload(checked["next"]),
         "progress": checked["progress"],
@@ -1125,16 +1194,25 @@ def _cmd_grill_check(args: argparse.Namespace, _command_args: list[str]) -> int:
         human = [
             f"Grill session {session['session_id']} is ready.",
             f"  spec hash: {checked['spec_hash']}",
+            f"  security/privacy hash: {checked['security_privacy_hash']}",
+            f"  review: {(checked['review'] or {}).get('overall', 'not recorded')}",
             "",
-            "Ask the owner to approve exactly this hash, then run:",
+            "Ask the owner to approve exactly these hashes, then run:",
             f"  specter grill finalize --session {session['session_id']} "
-            f"--by <owner> --confirm-hash {checked['spec_hash']}",
+            f"--by <owner> --confirm-hash {checked['spec_hash']} "
+            f"--confirm-security-hash {checked['security_privacy_hash']}",
         ]
     else:
         human = [f"Grill session {session['session_id']} is not ready:"]
         for finding in checked["findings"]:
             human.append(
                 f"  {finding['severity'].upper():5} {finding['code']}: {finding['message']}"
+            )
+        if checked["review"] is None:
+            human.append("Before asking for approval, record the adversarial review:")
+            human.append(
+                f"  specter grill review --session {session['session_id']} "
+                "--overall PASS --findings-file <findings.json>"
             )
     _emit(payload, json_mode=args.json, human=human)
     return 0 if checked["ok"] else 1
@@ -1147,12 +1225,14 @@ def _cmd_grill_finalize(args: argparse.Namespace, _command_args: list[str]) -> i
         args.session,
         by=args.by,
         confirm_hash=args.confirm_hash,
+        confirm_security_hash=args.confirm_security_hash,
     )
     relative = display_path(result["order_directory"], root)
     state = "already approved" if result["already_approved"] else "approved"
     human = [
         f"Work order {result['work_order_id']} {state} at {relative}",
         f"  spec hash: {result['spec_hash']}",
+        f"  security/privacy hash: {result['security_privacy_hash']}",
         "",
         f"Next: specter work-order validate --path {relative}/work-order.json",
     ]
@@ -1163,6 +1243,7 @@ def _cmd_grill_finalize(args: argparse.Namespace, _command_args: list[str]) -> i
             "order_directory": relative,
             "work_order_path": relative + "/work-order.json",
             "spec_hash": result["spec_hash"],
+            "security_privacy_hash": result["security_privacy_hash"],
             "already_approved": result["already_approved"],
         },
         json_mode=args.json,
@@ -1307,6 +1388,7 @@ def _cmd_compile(args: argparse.Namespace, _command_args: list[str]) -> int:
     human = [
         f"Compiled {result['work_order_id']} at {relative}",
         f"  spec hash:  {result['spec_hash']}",
+        f"  security/privacy hash: {result['security_privacy_hash']}",
         f"  criteria:   {result['acceptance_criteria']}",
         f"  commands:   {result['commands']}",
         "",
@@ -1318,6 +1400,7 @@ def _cmd_compile(args: argparse.Namespace, _command_args: list[str]) -> int:
             "order_directory": relative,
             "work_order_path": relative + "/work-order.json",
             "spec_hash": result["spec_hash"],
+            "security_privacy_hash": result["security_privacy_hash"],
             "acceptance_criteria": result["acceptance_criteria"],
             "commands": result["commands"],
         },

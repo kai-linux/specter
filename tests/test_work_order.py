@@ -12,9 +12,11 @@ import pytest
 from specter.errors import CheckFailed, ConfigError
 from specter.work_order import (
     canonical_bytes,
+    compute_security_privacy_hash,
     compute_spec_hash,
     load_work_order,
     validate_work_order,
+    verify_security_privacy_hash,
     verify_work_order_hash,
 )
 from tests.support import REPO_ROOT, assert_code, assert_ok, run_cli
@@ -220,6 +222,34 @@ def make_artifacts(repo: Path, data: dict[str, Any]) -> dict[str, Path]:
     return artifacts
 
 
+def test_security_privacy_hash_is_stable_and_changes_with_obligations() -> None:
+    data = example()
+    first = compute_security_privacy_hash(data)
+    second = compute_security_privacy_hash(copy.deepcopy(data))
+    assert first == second
+    assert first.startswith("sha256:")
+    data["security_privacy"][0]["mitigation"] = "A different mitigation."
+    assert compute_security_privacy_hash(data) != first
+
+
+def test_security_privacy_hash_is_required() -> None:
+    data = example()
+    del data["approval"]["security_privacy_hash"]
+    findings = validate_work_order(data)
+    assert any(
+        finding["code"] == "MISSING_FIELD" and finding["path"] == "$.approval.security_privacy_hash"
+        for finding in findings
+    )
+
+
+def test_security_privacy_verifier_rejects_tampering() -> None:
+    data = example()
+    verify_security_privacy_hash(data)
+    data["security_privacy"][0]["severity"] = "low"
+    with pytest.raises(CheckFailed, match="security/privacy hash mismatch"):
+        verify_security_privacy_hash(data)
+
+
 def test_spec_hash_is_stable_and_changes_with_artifacts(tmp_path: Path) -> None:
     data = example()
     artifacts = make_artifacts(tmp_path, data)
@@ -230,6 +260,16 @@ def test_spec_hash_is_stable_and_changes_with_artifacts(tmp_path: Path) -> None:
     assert len(first) == len("sha256:") + 64
     artifacts["brief"].write_text("changed\n", encoding="utf-8")
     assert compute_spec_hash(data, artifacts) != first
+
+
+def test_spec_hash_does_not_cover_security_privacy(tmp_path: Path) -> None:
+    data = example()
+    artifacts = make_artifacts(tmp_path, data)
+    spec = compute_spec_hash(data, artifacts)
+    security = compute_security_privacy_hash(data)
+    data["security_privacy"][0]["mitigation"] = "A different mitigation."
+    assert compute_spec_hash(data, artifacts) == spec
+    assert compute_security_privacy_hash(data) != security
 
 
 def test_spec_hash_ignores_dict_order(tmp_path: Path) -> None:

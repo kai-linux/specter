@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from specter.plugin_install import bundle_directory, collect_bundle
@@ -22,16 +23,19 @@ SKILL_IDS = {
     "specter-handoff",
     "specter-verify-work-order",
 }
-AGENT_NAMES = {"planner", "builder", "reviewer"}
+AGENT_NAMES = {"planner", "builder", "reviewer", "specter-grill-reviewer"}
+TEMPLATE_NAMES = {"brief.md", "design.md", "tasks.json"}
 
 
-def test_bundle_has_thirteen_skills_and_three_agents() -> None:
+def test_bundle_has_thirteen_skills_four_agents_and_three_templates() -> None:
     entries = collect_bundle()
     skills = {entry.destination.parent.name for entry in entries if entry.kind == "skill"}
     agents = {entry.destination.stem for entry in entries if entry.kind == "agent"}
+    templates = {entry.destination.name for entry in entries if entry.kind == "template"}
     assert skills == SKILL_IDS
     assert agents == AGENT_NAMES
-    assert len(entries) == 16
+    assert templates == TEMPLATE_NAMES
+    assert len(entries) == 20
 
 
 def test_every_skill_states_the_required_sections() -> None:
@@ -66,6 +70,15 @@ def test_agents_are_subagents_with_permissions() -> None:
     assert "review.json" in reviewer
     assert "action: shell" in reviewer
     assert "effect: deny" in reviewer
+    assert "Privacy" in reviewer
+    assert "Security" in reviewer
+    grill_reviewer = (bundle_directory() / "agents" / "specter-grill-reviewer.md").read_text(
+        encoding="utf-8"
+    )
+    assert "read-only" in grill_reviewer
+    assert "INCONCLUSIVE" in grill_reviewer
+    assert "Testability" in grill_reviewer
+    assert "action: edit" in grill_reviewer
 
 
 def test_bundle_has_no_claude_specific_files() -> None:
@@ -80,12 +93,15 @@ def test_bundle_has_no_claude_specific_files() -> None:
 def test_install_plugin_defaults_to_current_directory(tmp_path: Path) -> None:
     payload = json_stdout(assert_ok(run_cli(tmp_path, "install-plugin", "--json")))
     assert payload["skills"] == 13
-    assert payload["agents"] == 3
-    assert len(payload["installed"]) == 16
+    assert payload["agents"] == 4
+    assert payload["templates"] == 3
+    assert len(payload["installed"]) == 20
     for skill_id in SKILL_IDS:
         assert (tmp_path / ".opencode" / "skills" / skill_id / "SKILL.md").is_file()
     for agent in AGENT_NAMES:
         assert (tmp_path / ".opencode" / "agents" / f"{agent}.md").is_file()
+    for template in TEMPLATE_NAMES:
+        assert (tmp_path / ".opencode" / "templates" / "specter" / template).is_file()
     assert not (tmp_path / ".opencode" / "opencode.json").exists()
 
 
@@ -93,7 +109,47 @@ def test_install_plugin_is_idempotent(tmp_path: Path) -> None:
     assert_ok(run_cli(tmp_path, "install-plugin"))
     payload = json_stdout(assert_ok(run_cli(tmp_path, "install-plugin", "--json")))
     assert payload["installed"] == []
-    assert len(payload["unchanged"]) == 16
+    assert len(payload["unchanged"]) == 20
+
+
+def test_templates_match_the_validators(tmp_path: Path) -> None:
+    """The installed templates carry the sections the CLI checks."""
+
+    assert_ok(run_cli(tmp_path, "install-plugin"))
+    brief = (tmp_path / ".opencode" / "templates" / "specter" / "brief.md").read_text(
+        encoding="utf-8"
+    )
+    for heading in ("Problem", "Goals", "Non-goals", "Acceptance criteria", "Constraints", "Risks"):
+        assert f"## {heading}" in brief
+    design = (tmp_path / ".opencode" / "templates" / "specter" / "design.md").read_text(
+        encoding="utf-8"
+    )
+    for heading in (
+        "Approach",
+        "Interfaces",
+        "Data changes",
+        "Task breakdown",
+        "Test strategy",
+        "Rollback",
+    ):
+        assert f"## {heading}" in design
+    tasks = json.loads(
+        (tmp_path / ".opencode" / "templates" / "specter" / "tasks.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert tasks["schema_version"] == 1
+    assert tasks["tasks"][0]["status"] == "todo"
+    assert tasks["tasks"][0]["acceptance"]
+
+
+def test_grill_skill_dispatches_the_adversarial_reviewer() -> None:
+    text = (bundle_directory() / "skills" / "specter-grill" / "SKILL.md").read_text(
+        encoding="utf-8"
+    )
+    assert "specter-grill-reviewer" in text
+    assert "PASS" in text
+    assert "accepted risk" in text
 
 
 def test_install_plugin_refuses_conflicts_without_force(tmp_path: Path) -> None:

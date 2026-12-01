@@ -8,8 +8,9 @@ description: Run the headless post-run gate for an approved work order and repor
 ## Purpose
 
 Run the deterministic post-run gate for an approved work order: verify the spec
-hash, run every approved command fresh, enforce red-before-green evidence, check
-test-file integrity, and scan artifacts and logs for secrets.
+hash and the separate security/privacy hash, run every approved command fresh,
+enforce red-before-green evidence, check test-file integrity, and scan artifacts
+and logs for secrets.
 
 ## Required inputs
 
@@ -47,6 +48,7 @@ Stop and report when:
 
 - the work order or evidence is missing or invalid;
 - the spec hash does not match the artifact contents;
+- the security/privacy hash does not match the approved `SP-*` block;
 - an approved command times out or exits unexpectedly;
 - red/green evidence is missing, out of order, or for the wrong command;
 - a test file changed after the green run;

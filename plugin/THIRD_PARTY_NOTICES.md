@@ -59,6 +59,14 @@ projects. No third-party framework is vendored wholesale.
   source link returned 404 when checked, so no code was copied. Specter's
   handoff adapters are independent implementations.
 
+## Owner-provided methodology
+
+- The owner's earlier private implementation: used with the owner's explicit
+  direction on 2026-12-01 to adapt selected requirements-review,
+  security/privacy-review, evidence, and template material. The adapted text is
+  re-expressed for Specter's contract layer; no source code is vendored, and
+  internal paths and enterprise workflows are not included.
+
 ## Not used
 
 - BMAD-METHOD and task-master: license metadata reported `NOASSERTION`;

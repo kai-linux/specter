@@ -17,15 +17,25 @@ from specter.audit import record_event
 from specter.contract import grill_session_dir, grill_sessions_dir, order_dir
 from specter.errors import CheckFailed, ConfigError
 from specter.redact import find_secrets
-from specter.util import atomic_write_text, ensure_private_dir, read_json, utc_now, write_json
+from specter.util import (
+    atomic_write_text,
+    ensure_private_dir,
+    read_json,
+    sha256_bytes,
+    utc_now,
+    write_json,
+)
 from specter.work_order import (
     AC_ID_RE,
     COMMAND_ID_RE,
+    canonical_bytes,
+    compute_security_privacy_hash,
     compute_spec_hash_from_contents,
     validate_work_order,
 )
 
 SCHEMA_VERSION = 1
+REVIEW_OVERALLS = ("PASS", "FAIL", "INCONCLUSIVE")
 PLACEHOLDER_RE = re.compile(r"<[^<>\n]{1,60}>")
 HASH_RE = re.compile(r"sha256:[a-f0-9]{64}")
 WEAK_AC_RE = re.compile(
@@ -171,7 +181,11 @@ QUESTION_TREE: tuple[Question, ...] = (
         min_length=2,
         follow_up='Plain name, or JSON: {"name":"Kai","team":"Delivery"}',
     ),
-    Question("q.approval", "Approval", "Does the owner approve this exact spec hash?"),
+    Question(
+        "q.approval",
+        "Approval",
+        "Does the owner approve these exact spec and security/privacy hashes?",
+    ),
 )
 
 
@@ -342,7 +356,9 @@ def check_session(root: Path, session_id: str) -> dict[str, Any]:
         spec_hash = compute_spec_hash_from_contents(
             work_order, {name: bytes for name, bytes in artifacts.items()}
         )
+        security_privacy_hash = compute_security_privacy_hash(work_order)
         session["spec_hash"] = spec_hash
+        session["security_privacy_hash"] = security_privacy_hash
         session["work_order_id"] = work_order["work_order_id"]
         session["acceptance_criteria"] = work_order["acceptance_criteria"]
     except DerivationError as exc:
@@ -372,9 +388,98 @@ def check_session(root: Path, session_id: str) -> dict[str, Any]:
         "findings": _sort_findings(findings),
         "next": upcoming,
         "spec_hash": spec_hash,
+        "security_privacy_hash": session.get("security_privacy_hash"),
+        "review": _review_summary(session),
         "work_order_id": session.get("work_order_id"),
         "progress": progress(session),
     }
+
+
+def record_review(
+    root: Path,
+    session_id: str,
+    *,
+    reviewer: str,
+    overall: str,
+    findings: list[dict[str, Any]],
+    accepted_by: str | None = None,
+    accepted_reason: str | None = None,
+) -> dict[str, Any]:
+    """Record the adversarial review result for a session.
+
+    A non-PASS review requires an explicit owner acceptance; otherwise it can
+    never be used to finalize. The review is bound to the current spec and
+    security/privacy hashes, so changing the spec makes the review stale.
+    """
+
+    if overall not in REVIEW_OVERALLS:
+        raise ConfigError(f"review overall must be one of {', '.join(REVIEW_OVERALLS)}")
+    clean_reviewer = str(reviewer).strip()
+    if not clean_reviewer:
+        raise ConfigError("reviewer must not be empty")
+    if not isinstance(findings, list) or any(not isinstance(item, dict) for item in findings):
+        raise ConfigError("review findings must be a JSON array of objects")
+    findings_text = json.dumps(findings, ensure_ascii=False, sort_keys=True)
+    if find_secrets(findings_text):
+        raise ConfigError("review findings contain a secret pattern")
+    clean_accepted_by = str(accepted_by).strip() if accepted_by else None
+    clean_accepted_reason = str(accepted_reason).strip() if accepted_reason else None
+    if overall == "PASS":
+        if any(str(item.get("severity", "")).casefold() == "critical" for item in findings):
+            raise ConfigError("a PASS review cannot contain a critical finding")
+        if clean_accepted_by or clean_accepted_reason:
+            raise ConfigError("a PASS review must not record an accepted risk")
+    else:
+        if not clean_accepted_by or not clean_accepted_reason:
+            raise ConfigError("a non-PASS review requires --accepted-by and --accepted-reason")
+
+    checked = check_session(root, session_id)
+    blocking = [
+        finding
+        for finding in checked["findings"]
+        if finding["severity"] == "error"
+        and not (finding["code"] == "QUESTION_MISSING" and finding["path"] == "answers.q.approval")
+    ]
+    if blocking:
+        first = blocking[0]
+        raise CheckFailed(
+            f"cannot record a review while the session has errors: "
+            f"{first['code']} {first['message']}",
+            hint="resolve the findings from 'specter grill check' first",
+        )
+    spec_hash = checked.get("spec_hash")
+    security_hash = checked.get("security_privacy_hash")
+    if not spec_hash or not security_hash:
+        raise CheckFailed("cannot record a review before the spec hashes are computable")
+
+    session = load_session(root, session_id)
+    review = {
+        "reviewer": clean_reviewer,
+        "at": utc_now(),
+        "overall": overall,
+        "findings": findings,
+        "findings_hash": "sha256:" + sha256_bytes(canonical_bytes(findings)),
+        "spec_hash": spec_hash,
+        "security_privacy_hash": security_hash,
+        "accepted_by": clean_accepted_by,
+        "accepted_reason": clean_accepted_reason,
+    }
+    session["review"] = review
+    save_session(root, session)
+    record_event(
+        root,
+        "grill.reviewed",
+        {
+            "session_id": session_id,
+            "reviewer": clean_reviewer,
+            "overall": overall,
+            "findings_hash": review["findings_hash"],
+            "spec_hash": spec_hash,
+            "security_privacy_hash": security_hash,
+            "accepted": bool(clean_accepted_by),
+        },
+    )
+    return {"session": session, "review": review}
 
 
 def finalize_session(
@@ -383,14 +488,17 @@ def finalize_session(
     *,
     by: str,
     confirm_hash: str,
+    confirm_security_hash: str,
 ) -> dict[str, Any]:
-    """Write the approved work order after an exact hash confirmation."""
+    """Write the approved work order after exact spec and security hash confirmation."""
 
     approver = str(by).strip()
     if not approver:
         raise ConfigError("--by must not be empty")
     if not HASH_RE.fullmatch(confirm_hash):
         raise ConfigError("--confirm-hash must look like sha256:<64 lowercase hex>")
+    if not HASH_RE.fullmatch(confirm_security_hash):
+        raise ConfigError("--confirm-security-hash must look like sha256:<64 lowercase hex>")
     checked = check_session(root, session_id)
     if not checked["ok"]:
         first = checked["findings"][0] if checked["findings"] else None
@@ -406,20 +514,53 @@ def finalize_session(
     computed = compute_spec_hash_from_contents(
         work_order, {name: bytes for name, bytes in artifacts.items()}
     )
+    computed_security = compute_security_privacy_hash(work_order)
     if confirm_hash != computed:
         raise CheckFailed(
             "confirm hash does not match the spec: "
             f"owner confirmed {confirm_hash}, computed {computed}",
             hint="show the owner the hash from 'specter grill check' and ask again",
         )
+    if confirm_security_hash != computed_security:
+        raise CheckFailed(
+            "confirm security hash does not match the obligations: "
+            f"owner confirmed {confirm_security_hash}, computed {computed_security}",
+            hint="show the owner both hashes from 'specter grill check' and ask again",
+        )
 
     existing = session.get("approval")
     if isinstance(existing, dict):
-        if existing.get("spec_hash") == computed and existing.get("by") == approver:
-            return _finalize_summary(root, session, computed, already=True)
+        if (
+            existing.get("spec_hash") == computed
+            and existing.get("security_privacy_hash") == computed_security
+            and existing.get("by") == approver
+        ):
+            return _finalize_summary(root, session, computed, computed_security, already=True)
         raise CheckFailed(
             "session is already approved with a different hash or approver",
             hint="start a new grill session for a changed spec",
+        )
+
+    review = session.get("review")
+    if not isinstance(review, dict):
+        raise CheckFailed(
+            "the adversarial review is not recorded",
+            hint="run 'specter grill review --session ... --overall PASS ...' first",
+        )
+    if review.get("overall") != "PASS" and not (
+        review.get("accepted_by") and review.get("accepted_reason")
+    ):
+        raise CheckFailed(
+            "the adversarial review did not pass and no owner acceptance is recorded",
+            hint="resolve the findings or record '--accepted-by/--accepted-reason'",
+        )
+    if (
+        review.get("spec_hash") != computed
+        or review.get("security_privacy_hash") != computed_security
+    ):
+        raise CheckFailed(
+            "the adversarial review is stale: the spec changed after review",
+            hint="run 'specter grill review' again against the current spec",
         )
 
     directory = order_dir(root, work_order["work_order_id"])
@@ -433,6 +574,7 @@ def finalize_session(
         "by": approver,
         "at": utc_now(),
         "spec_hash": computed,
+        "security_privacy_hash": computed_security,
         "hash_algorithm": "sha256",
     }
     work_order["approval"] = approval
@@ -460,6 +602,7 @@ def finalize_session(
     session["status"] = "approved"
     session["approval"] = approval
     session["spec_hash"] = computed
+    session["security_privacy_hash"] = computed_security
     session["work_order_id"] = work_order["work_order_id"]
     save_session(root, session)
     record_event(
@@ -468,12 +611,13 @@ def finalize_session(
         {
             "work_order_id": work_order["work_order_id"],
             "spec_hash": computed,
+            "security_privacy_hash": computed_security,
             "session_id": session_id,
             "by": approver,
             "source": "grill",
         },
     )
-    return _finalize_summary(root, session, computed, already=False)
+    return _finalize_summary(root, session, computed, computed_security, already=False)
 
 
 def build_work_order(session: dict[str, Any]) -> dict[str, Any]:
@@ -586,8 +730,9 @@ def _validate(session: dict[str, Any]) -> list[dict[str, str]]:
 
     approval_answer = _answer_text(answers.get("q.approval", ""))
     if approval_answer:
-        match = HASH_RE.search(approval_answer)
-        if match is None:
+        approved_hashes = set(HASH_RE.findall(approval_answer))
+        security_hash = compute_security_privacy_hash(work_order)
+        if spec_hash not in approved_hashes:
             findings.append(
                 _finding(
                     "APPROVAL_HASH_MISSING",
@@ -595,12 +740,21 @@ def _validate(session: dict[str, Any]) -> list[dict[str, str]]:
                     f"approval must contain the spec hash {spec_hash}",
                 )
             )
-        elif match.group(0) != spec_hash:
+        if security_hash not in approved_hashes:
+            findings.append(
+                _finding(
+                    "APPROVAL_SECURITY_HASH_MISSING",
+                    "answers.q.approval",
+                    f"approval must contain the security/privacy hash {security_hash}",
+                )
+            )
+        mismatched = approved_hashes - {spec_hash, security_hash}
+        if mismatched:
             findings.append(
                 _finding(
                     "APPROVAL_HASH_MISMATCH",
                     "answers.q.approval",
-                    f"approval names {match.group(0)} but the spec hash is {spec_hash}",
+                    "approval contains an unknown hash: " + ", ".join(sorted(mismatched)),
                 )
             )
     return _sort_findings(findings)
@@ -1040,12 +1194,34 @@ def _pending_approval(session: dict[str, Any]) -> dict[str, Any]:
         "by": "pending",
         "at": str(session.get("created_at") or ""),
         "spec_hash": "sha256:" + "0" * 64,
+        "security_privacy_hash": "sha256:" + "0" * 64,
         "hash_algorithm": "sha256",
     }
 
 
+def _review_summary(session: dict[str, Any]) -> dict[str, Any] | None:
+    review = session.get("review")
+    if not isinstance(review, dict):
+        return None
+    return {
+        "reviewer": review.get("reviewer"),
+        "at": review.get("at"),
+        "overall": review.get("overall"),
+        "findings_count": len(review.get("findings", []))
+        if isinstance(review.get("findings"), list)
+        else None,
+        "findings_hash": review.get("findings_hash"),
+        "accepted": bool(review.get("accepted_by")),
+    }
+
+
 def _finalize_summary(
-    root: Path, session: dict[str, Any], spec_hash: str, *, already: bool
+    root: Path,
+    session: dict[str, Any],
+    spec_hash: str,
+    security_privacy_hash: str,
+    *,
+    already: bool,
 ) -> dict[str, Any]:
     work_order_id = str(session["work_order_id"])
     directory = grill_session_dir(root, str(session["session_id"]))
@@ -1056,6 +1232,7 @@ def _finalize_summary(
         "order_directory": order,
         "work_order_path": order / "work-order.json",
         "spec_hash": spec_hash,
+        "security_privacy_hash": security_privacy_hash,
         "already_approved": already,
         "session_path": directory / "session.json",
     }

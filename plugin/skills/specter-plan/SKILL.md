@@ -24,13 +24,18 @@ written in this skill.
    read-only tools.
 3. Dispatch the `planner` subagent with the brief, relevant file paths, and the
    request to propose a design and tasks. The planner must not edit files.
-4. Write `.specter/local/features/<slug>/design.md` with exactly these sections:
+4. Start from `.opencode/templates/specter/design.md` when the plugin is
+   installed. Replace its title placeholder and remove its comments, then write
+   `.specter/local/features/<slug>/design.md` with exactly these sections:
    `Approach`, `Interfaces`, `Data changes`, `Task breakdown`, `Test strategy`,
    `Rollback`. Name at least one interface or data change.
-5. Write `.specter/local/features/<slug>/tasks.json` with `schema_version: 1` and at
+5. Start from `.opencode/templates/specter/tasks.json` and write
+   `.specter/local/features/<slug>/tasks.json` with `schema_version: 1` and at
    least one task. Every task needs a unique `id`, non-empty `title`,
    `status: "todo"`, `depends_on`, and at least one `acceptance` criterion.
-   Dependencies must exist and must not form cycles.
+   Dependencies must exist and must not form cycles. The templates are a
+   starting point; `specter check design` and `specter check plan` are the
+   authority.
 6. Run `specter check design <slug> --json` and then
    `specter check plan <slug> --json`. Fix every reported issue with the
    developer and re-run. The plan check advances the stage to `planned`.

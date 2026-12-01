@@ -47,10 +47,10 @@ specter approve <slug> --gate build --by "<name>"
 
 - Both local gates (design and build) must already be approved; never approve
   them on the owner's behalf.
-- Show the owner the generated work order ID, spec hash, acceptance criteria,
-  and test commands before any handoff.
+- Show the owner the generated work order ID, spec hash, security/privacy hash,
+  acceptance criteria, and test commands before any handoff.
 - Do not run `handoff`, create a tracker item, or push anything from this skill.
-- Do not edit the compiled order, its artifacts, or the spec hash.
+- Do not edit the compiled order, its artifacts, or either hash.
 - Never pass `--force` to overwrite an existing order without explicit owner
   confirmation.
 

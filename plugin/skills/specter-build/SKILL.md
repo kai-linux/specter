@@ -8,7 +8,10 @@ description: Implement one approved task at a time with tests first, capturing r
 ## Purpose
 
 Implement the approved plan one task at a time. The CLI enforces the build gate,
-dependency order, and the red/green evidence rule.
+dependency order, and a **task-level** test gate: a passing run after the task
+started is required to mark it done. The CLI does not prove that a red run came
+first; record the red run anyway, and the reviewer checks the evidence.
+Contract mode (`specter verify-work-order`) enforces the full red/green proof.
 
 ## Required inputs
 

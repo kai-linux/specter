@@ -1,9 +1,10 @@
-"""Install the bundled Opencode skills and agents into a project.
+"""Install the bundled Opencode skills, agents, and templates into a project.
 
 This is the only specter command that writes outside ``.specter/local/``. It is
 strictly opt-in, refuses to overwrite files by default, and never edits
 ``opencode.json``; Opencode discovers ``.opencode/skills`` and
-``.opencode/agents`` automatically.
+``.opencode/agents`` automatically, and the bundled templates are available
+under ``.opencode/templates/specter``.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from specter.util import atomic_write_text, ensure_private_dir
 
 SKILL_ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 AGENT_NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+TEMPLATE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 
 
 @dataclass(frozen=True)
@@ -30,6 +32,7 @@ class InstallResult:
     conflicts_replaced: list[str]
     skills: int
     agents: int
+    templates: int
 
 
 @dataclass(frozen=True)
@@ -57,7 +60,11 @@ def bundle_directory() -> Path:
         here.parents[2] / "plugin" if len(here.parents) > 2 else here.parent / "plugin",
     ]
     for candidate in candidates:
-        if (candidate / "skills").is_dir() and (candidate / "agents").is_dir():
+        if (
+            (candidate / "skills").is_dir()
+            and (candidate / "agents").is_dir()
+            and (candidate / "templates").is_dir()
+        ):
             return candidate
     raise ConfigError(
         "the bundled Opencode plugin files are missing from this specter installation",
@@ -66,7 +73,7 @@ def bundle_directory() -> Path:
 
 
 def collect_bundle() -> list[BundleEntry]:
-    """Discover the nine skills and three agents in the bundle."""
+    """Discover the bundled skills, agents, and templates."""
 
     root = bundle_directory()
     entries: list[BundleEntry] = []
@@ -94,6 +101,17 @@ def collect_bundle() -> list[BundleEntry]:
                 source=agent_file,
                 destination=Path(".opencode") / "agents" / f"{agent_name}.md",
                 kind="agent",
+            )
+        )
+    for template_file in sorted(path for path in (root / "templates").iterdir() if path.is_file()):
+        template_name = template_file.name
+        if not TEMPLATE_NAME_RE.fullmatch(template_name):
+            raise ConfigError(f"invalid bundled template name: {template_name!r}")
+        entries.append(
+            BundleEntry(
+                source=template_file,
+                destination=Path(".opencode") / "templates" / "specter" / template_name,
+                kind="template",
             )
         )
     if not entries:
@@ -150,6 +168,7 @@ def install_plugin(target_root: Path, *, force: bool = False) -> InstallResult:
         conflicts_replaced=conflicts if force else [],
         skills=sum(1 for entry in entries if entry.kind == "skill"),
         agents=sum(1 for entry in entries if entry.kind == "agent"),
+        templates=sum(1 for entry in entries if entry.kind == "template"),
     )
 
 

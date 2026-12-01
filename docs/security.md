@@ -110,8 +110,9 @@ authority and review agent-generated changes.
 
 Install with `specter install-plugin`. The installer refuses to overwrite
 customised files without `--force`; inspect the bundle before forcing. Remove
-`.opencode/skills/specter-*` and `.opencode/agents/{planner,builder,reviewer}.md`
-to uninstall; the CLI does not delete them for you.
+`.opencode/skills/specter-*`, `.opencode/agents/{planner,builder,reviewer,specter-grill-reviewer}.md`,
+and `.opencode/templates/specter/` to uninstall; the CLI does not delete them
+for you.
 
 ## Reporting
 

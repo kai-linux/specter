@@ -73,13 +73,13 @@ draft -> in-review -> approved -> handed-off -> verified
 
 - `draft`: grill session is open; questions may be missing.
 - `in-review`: the deterministic validator passes, but the owner has not approved.
-- `approved`: the owner approved a specific spec hash.
+- `approved`: the owner approved the spec hash and the security/privacy hash.
 - `handed-off`: a tracker item exists and points to the work order.
 - `verified`: the post-run gate passed.
 - `failed` / `escalated`: the execution layer could not complete the contract.
 
 The work order itself is immutable after approval. Any change to an approved artifact
-requires a new spec hash and a new owner approval. The execution layer must refuse a
+requires new hashes and a new owner approval. The execution layer must refuse a
 work order whose hash does not match the files.
 
 ## Adapter interfaces
@@ -170,8 +170,10 @@ Opencode is the interactive surface for the intent owner:
 
 - Skills under `.opencode/skills/*/SKILL.md` drive `specter grill`, `specter compile`,
   `specter handoff`, and `specter verify`.
-- Agents under `.opencode/agents/*.md` define the intent griller, spec compiler, and
-  verifier.
+- Agents under `.opencode/agents/*.md` define the planner, builder, independent
+  reviewer, and adversarial grill reviewer. Templates under
+  `.opencode/templates/specter/` provide starting structures for the brief,
+  design, and task artifacts.
 - The CLI is deterministic; Opencode owns the conversation.
 - The execution layer invokes `opencode run` in non-interactive mode. The exact flags
   are configuration, not assumptions; verify them with `opencode run --help` on the

@@ -1,10 +1,12 @@
 # Specter Opencode bundle
 
-This directory is the source of the Opencode skills and agents that
+This directory is the source of the Opencode skills, agents, and templates that
 `specter install-plugin` copies into a project's `.opencode/` directory.
 
 - Thirteen skills live in `skills/<id>/SKILL.md`.
-- Three subagents live in `agents/`.
+- Four subagents live in `agents/`.
+- Three starting templates live in `templates/`; the CLI validators remain the
+  authority.
 - No TypeScript plugin is needed: the `specter` CLI is the executable layer, and
   Opencode discovers Markdown skills/agents directly.
 

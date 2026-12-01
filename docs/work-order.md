@@ -30,7 +30,7 @@ refuses to run on a mismatch.
 |---|---|---|
 | `draft` | Grill session is open | — |
 | `in-review` | Deterministic validation passes | `specter grill check` |
-| `approved` | Owner approved a specific spec hash | `specter grill finalize` |
+| `approved` | Owner approved the spec and security/privacy hashes | `specter grill finalize` |
 | `handed-off` | A tracker item points to the work order | `specter handoff` |
 | `verified` | Post-run verification passes | `specter verify-work-order` |
 | `failed` / `escalated` | Execution could not satisfy the contract | execution layer |
@@ -53,7 +53,7 @@ refuses to run on a mismatch.
 | `security_privacy` | Security/privacy concerns and mitigations |
 | `handoff` | Tracker and code-host destination |
 | `execution` | Adapter, runner, model, timeout, worktree requirement |
-| `approval` | Owner, timestamp, spec hash |
+| `approval` | Owner, timestamp, spec hash, security/privacy hash |
 | `artifacts` | Paths to brief, design, tasks, optional test plan/bundle |
 
 Optional: `source`, `updated_at`, `extensions`.
@@ -76,6 +76,22 @@ Compute it over a canonical object:
 Serialization: UTF-8, sorted keys, compact separators, LF. Hash: SHA-256, written as
 `sha256:<64 lowercase hex>`. Any change to an approved artifact invalidates the hash.
 
+## Security/privacy hash
+
+`approval.security_privacy_hash` is a second SHA-256 over the canonical
+`security_privacy` block:
+
+```json
+{"security_privacy": [ ... ]}
+```
+
+It uses the same canonical serialization as the spec hash: UTF-8, sorted keys,
+compact separators, LF, written as `sha256:<64 lowercase hex>`. The owner
+approves it explicitly alongside `spec_hash`, and
+`specter verify-work-order` recomputes it and fails on a mismatch. This keeps
+the v1 spec-hash definition stable while making the `SP-*` obligations
+tamper-evident.
+
 ## Acceptance criteria
 
 Use EARS or Given/When/Then. Each criterion needs a verification:
@@ -95,6 +111,36 @@ Example:
   "verification": {"kind": "test", "ref": "tests/test_price.py::test_discount"}
 }
 ```
+
+## Security and privacy
+
+`security_privacy` is a required array of `SP-*` items. Each item names one
+concrete concern and the mitigation the implementation or evidence must show:
+
+```json
+{
+  "id": "SP-1",
+  "concern": "Refund endpoints expose another tenant's orders when an id is guessed.",
+  "mitigation": "Authorize every read and write by tenant and order ownership; cover the denial path with a test.",
+  "severity": "high"
+}
+```
+
+Write one item for each applicable concern, not a generic checklist:
+
+- personal, sensitive, or regulated data the change reads, writes, exports, or logs;
+- authentication and authorization, including object-level and tenant-level
+  ownership, not only route-level login;
+- secrets, tokens, keys, and credentials, named by environment variable only;
+- untrusted input that reaches a query, shell, template, file path,
+  deserializer, or outbound request;
+- audit logging, retention, deletion, consent, and cross-tenant access;
+- security-relevant defaults, dependency additions, and failure behavior.
+
+An empty array is valid only when none of those apply; say why in `goal` or
+`constraints`. Do not put a secret, personal data, or a real hostname in an
+item. The independent reviewer treats an unaddressed high-severity item as a
+blocker and an unaddressed medium or low item as major.
 
 ## Test plan and TDD
 
@@ -191,8 +237,9 @@ specter verify-work-order --work-order .specter/orders/<id>/work-order.json \
 
 It fails closed when any of these is false:
 
-1. the work order is structurally valid and `approval.spec_hash` matches the
-   artifact contents in `--repo`;
+1. the work order is structurally valid; `approval.spec_hash` matches the
+   artifact contents in `--repo`; and `approval.security_privacy_hash` matches
+   the current `security_privacy` block;
 2. every approved command runs fresh, argv-only, within its timeout and matches
    its `expect` value;
 3. red/green evidence exists for the TDD command(s): a failing run before a
@@ -237,7 +284,7 @@ Approval, handoff, and verification append hash-chained entries to
 
 | Event | Written by | Payload |
 |---|---|---|
-| `work_order.approved` | `grill finalize` or `compile` | work-order id, spec hash, approver, source |
+| `work_order.approved` | `grill finalize` or `compile` | work-order id, spec hash, security/privacy hash, approver, source |
 | `work_order.handed_off` | `handoff` | tracker, item key/URL, dry-run flag |
 | `work_order.verification` | `verify-work-order` | gate result and failed check IDs |
 
@@ -261,8 +308,8 @@ A work order is valid only when:
 - every criterion appears in `acceptance_map`;
 - every command ID referenced by `acceptance_map` exists;
 - `red_green_required` is a boolean;
-- `spec_hash` is well-formed; the verifier additionally checks that it matches
-  the canonical spec bundle;
+- `spec_hash` and `security_privacy_hash` are well-formed; the verifier
+  additionally checks that both match the current contents;
 - no secret pattern is present;
 - the owner approval exists and is not older than `created_at`; the verifier
   may additionally compare artifact freshness.
@@ -273,3 +320,8 @@ check, `2` on usage/config errors.
 ## Example
 
 See [`docs/examples/work-order.json`](examples/work-order.json) for a complete example.
+
+## See also
+
+- [Evidence, hashes, and the ledger](evidence.md) — what the gate records,
+  how to read a failed check, and how to recover without rewriting evidence.

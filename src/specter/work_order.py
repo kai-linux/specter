@@ -230,6 +230,19 @@ def compute_spec_hash_from_contents(
     return _spec_hash_from_digests(work_order, hashes)
 
 
+def compute_security_privacy_hash(work_order: Mapping[str, Any]) -> str:
+    """Compute the approval hash over the ``security_privacy`` block.
+
+    This is a separate hash so the owner can approve security/privacy
+    obligations explicitly without changing the v1 spec-hash definition.
+    """
+
+    if "security_privacy" not in work_order:
+        raise ConfigError("cannot hash security/privacy obligations: field is missing")
+    canonical = {"security_privacy": work_order["security_privacy"]}
+    return "sha256:" + hashlib.sha256(canonical_bytes(canonical)).hexdigest()
+
+
 def _spec_hash_from_digests(
     work_order: Mapping[str, Any], artifact_hashes: Mapping[str, str]
 ) -> str:
@@ -276,6 +289,24 @@ def verify_work_order_hash(work_order: Mapping[str, Any], repo: Path) -> None:
     computed = compute_spec_hash(work_order, resolved_artifacts)
     if computed != expected:
         raise CheckFailed(f"spec hash mismatch: approval has {expected}, computed {computed}")
+
+
+def verify_security_privacy_hash(work_order: Mapping[str, Any]) -> None:
+    """Verify the approval hash over the ``security_privacy`` block."""
+
+    approval = work_order.get("approval")
+    if not isinstance(approval, Mapping):
+        raise CheckFailed("cannot verify security/privacy hash: approval is missing")
+    expected = approval.get("security_privacy_hash")
+    if not isinstance(expected, str) or not SPEC_HASH_RE.fullmatch(expected):
+        raise CheckFailed(
+            "cannot verify security/privacy hash: approval.security_privacy_hash is invalid"
+        )
+    computed = compute_security_privacy_hash(work_order)
+    if computed != expected:
+        raise CheckFailed(
+            f"security/privacy hash mismatch: approval has {expected}, computed {computed}"
+        )
 
 
 def artifact_paths(work_order: Mapping[str, Any], repo: Path) -> dict[str, Path]:
@@ -904,23 +935,30 @@ def _validate_execution(value: Any, path: str, findings: list[Finding]) -> None:
 
 
 def _validate_approval(value: Any, path: str, created_at: Any, findings: list[Finding]) -> None:
-    allowed = ("by", "at", "spec_hash", "hash_algorithm")
-    if not _validate_object(value, path, ("by", "at", "spec_hash"), allowed, findings):
+    allowed = ("by", "at", "spec_hash", "security_privacy_hash", "hash_algorithm")
+    if not _validate_object(
+        value,
+        path,
+        ("by", "at", "spec_hash", "security_privacy_hash"),
+        allowed,
+        findings,
+    ):
         return
     assert isinstance(value, dict)
     _expect_string(value.get("by"), _child(path, "by"), findings)
     approved_at = _validate_timestamp({"at": value.get("at")}, "at", _child(path, "at"), findings)
-    spec_hash = value.get("spec_hash")
-    if not isinstance(spec_hash, str):
-        findings.append(_finding("INVALID_TYPE", _child(path, "spec_hash"), "must be a string"))
-    elif not SPEC_HASH_RE.fullmatch(spec_hash):
-        findings.append(
-            _finding(
-                "INVALID_VALUE",
-                _child(path, "spec_hash"),
-                "must match sha256:<64 lowercase hex>",
+    for field in ("spec_hash", "security_privacy_hash"):
+        digest = value.get(field)
+        if not isinstance(digest, str):
+            findings.append(_finding("INVALID_TYPE", _child(path, field), "must be a string"))
+        elif not SPEC_HASH_RE.fullmatch(digest):
+            findings.append(
+                _finding(
+                    "INVALID_VALUE",
+                    _child(path, field),
+                    "must match sha256:<64 lowercase hex>",
+                )
             )
-        )
     if "hash_algorithm" in value and value["hash_algorithm"] != "sha256":
         findings.append(
             _finding(

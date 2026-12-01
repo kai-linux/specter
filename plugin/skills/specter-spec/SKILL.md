@@ -26,9 +26,12 @@ requirements; the agent organizes them and validates structure.
 2. Read `.specter/local/features/<slug>/brief.md`.
 3. Ask the developer for missing facts. Ask focused questions; do not invent
    goals, acceptance criteria, constraints, or risks.
-4. Write the brief with exactly these sections, each heading once:
+4. Start from `.opencode/templates/specter/brief.md` when the plugin is
+   installed. It carries the same sections with guidance and a title
+   placeholder; replace the placeholder and remove its comments when you fill
+   it in. Write the brief with exactly these sections, each heading once:
    `Problem`, `Goals`, `Non-goals`, `Acceptance criteria`, `Constraints`,
-   `Risks`.
+   `Risks`. The validator, not the template, is authoritative.
 5. Make criteria observable. Avoid vague words such as "fast" or "works well"
    unless the brief defines a measurable threshold.
 6. Run `specter check brief <slug> --json`.

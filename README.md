@@ -141,10 +141,10 @@ it, so no state is silently overwritten.
 | `specter run SLUG --kind test\|lint\|verify --expect pass\|fail\|any -- CMD...` | Execute an argv list, capture evidence, and check the expectation. |
 | `specter verify SLUG` | Run all verification checks, including fresh test/lint runs and review validation. |
 | `specter block SLUG --reason R` / `specter unblock SLUG --reason R` | Explicitly block or resume a feature. |
-| `specter install-plugin [--target DIR] [--force]` | Explicitly install the Opencode skill/agent bundle into `.opencode/`. |
+| `specter install-plugin [--target DIR] [--force]` | Explicitly install the Opencode skill/agent/template bundle into `.opencode/`. |
 | `specter doctor [--json]` | Diagnose config, paths, state, and artifact integrity. |
 | `specter work-order validate --path FILE [--json]` | Validate a Specter work-order contract; exits 1 on findings. |
-| `specter grill start\|next\|record\|check\|finalize ...` | Run a deterministic requirements session and freeze an approved order. |
+| `specter grill start\|next\|record\|review\|check\|finalize ...` | Run a deterministic requirements session, record the adversarial review, and freeze an approved order. |
 | `specter compile --feature SLUG ...` | Compile an approved local feature into `.specter/orders/<id>/`. |
 | `specter handoff --work-order FILE --repo PATH ...` | Validate an order and dry-run or create its tracker item. |
 | `specter verify-work-order --work-order FILE --repo PATH --evidence-out FILE` | Headless post-run gate; writes `verification.json`. |
@@ -167,11 +167,14 @@ specter grill next --session grill-20261201-refunds-within-14-days --json
 specter grill record --session grill-20261201-refunds-within-14-days \
   --question q.problem --answer "..."
 specter grill check --session grill-20261201-refunds-within-14-days --json
-# show the reported spec hash to the owner, then record their approval
+# once the requirement answers are settled, dispatch the reviewer and record it
+specter grill review --session grill-20261201-refunds-within-14-days \
+  --overall PASS --findings-file findings.json --json
+# show both reported hashes to the owner, then record their approval
 specter grill record --session grill-20261201-refunds-within-14-days \
-  --question q.approval --answer "approve <session> sha256:..."
+  --question q.approval --answer "approve <session> sha256:... sha256:..."
 specter grill finalize --session grill-20261201-refunds-within-14-days \
-  --by Kai --confirm-hash sha256:...
+  --by Kai --confirm-hash sha256:... --confirm-security-hash sha256:...
 specter handoff --work-order .specter/orders/wo-.../work-order.json --repo . --json
 specter verify-work-order --work-order .specter/orders/wo-.../work-order.json \
   --repo . --evidence red-green.json --evidence-out verification.json
@@ -185,6 +188,17 @@ specter compile --feature add-discount --owner kai \
   --base-branch main --tracker file --json
 ```
 
+The adversarial review is recorded in the session and the audit ledger; a
+missing, stale, or non-PASS review blocks finalization unless the owner records
+an explicit accepted risk. The approval covers the spec hash and a separate
+security/privacy hash.
+
+Local `specter build` is a **task-level test gate**: it requires a passing run
+that finished after the task started, not a recorded red-before-green pair.
+Contract mode (`specter verify-work-order`) enforces the full red/green proof.
+Record the red run anyway; the independent reviewer treats missing red evidence
+as a major finding.
+
 `handoff` is a dry run unless `--execute` is passed. Jira and Confluence read
 credentials from `JIRA_*` and `CONFLUENCE_*` environment variables and never
 write them to disk. `verify-work-order` runs the approved commands fresh and
@@ -192,10 +206,11 @@ writes a machine-readable `verification.json`.
 
 ## Audit ledger
 
-Approvals, handoffs, and verification results append hash-chained events to
-`.specter/ledger.jsonl`:
+Approvals, reviews, handoffs, and verification results append hash-chained
+events to `.specter/ledger.jsonl`:
 
-- `work_order.approved` — grill or compile approval, with the spec hash;
+- `grill.reviewed` — reviewer, overall result, and findings hash;
+- `work_order.approved` — grill or compile approval, with both hashes;
 - `work_order.handed_off` — tracker, item, and dry-run flag;
 - `work_order.verification` — gate outcome and failed check IDs.
 
@@ -252,11 +267,13 @@ specter init
 specter install-plugin
 ```
 
-This writes thirteen skills and three agents under `.opencode/`; it is the only
-command that writes outside `.specter/local/`, and it refuses to overwrite existing
-files unless `--force` is passed. See
+This writes thirteen skills, four agents, and three templates under
+`.opencode/`; it is the only command that writes outside `.specter/local/`, and
+it refuses to overwrite existing files unless `--force` is passed. See
 [docs/opencode-plugin.md](docs/opencode-plugin.md) for discovery, invocation,
-agent permissions, and a smoke test.
+agent permissions, and a smoke test. The `specter-grill` skill dispatches the
+read-only `specter-grill-reviewer` before the owner approves the spec and
+security/privacy hashes.
 
 ## Non-goals (v0.1)
 
@@ -277,6 +294,7 @@ agent permissions, and a smoke test.
 - [Walkthrough example](docs/examples/add-discount.md)
 - [Work-order contract](docs/work-order.md)
 - [Grill protocol](docs/grill.md)
+- [Evidence, hashes, and the ledger](docs/evidence.md)
 - [Execution-layer integration contract](docs/execution-layer-integration.md)
 - [Provenance](PROVENANCE.md)
 - [Release checklist](docs/release.md)

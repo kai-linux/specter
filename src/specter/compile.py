@@ -23,6 +23,7 @@ from specter.util import atomic_write_text, ensure_private_dir, sha256_bytes, wr
 from specter.work_order import (
     CODE_HOSTS,
     TRACKERS,
+    compute_security_privacy_hash,
     compute_spec_hash_from_contents,
     validate_work_order,
 )
@@ -151,6 +152,7 @@ def compile_feature(
             "by": approval["by"],
             "at": approval["at"],
             "spec_hash": "sha256:" + "0" * 64,
+            "security_privacy_hash": "sha256:" + "0" * 64,
             "hash_algorithm": "sha256",
         },
         "artifacts": {
@@ -162,7 +164,9 @@ def compile_feature(
     spec_hash = compute_spec_hash_from_contents(
         work_order, {name: contents for name, (_filename, contents) in artifacts.items()}
     )
+    security_privacy_hash = compute_security_privacy_hash(work_order)
     work_order["approval"]["spec_hash"] = spec_hash
+    work_order["approval"]["security_privacy_hash"] = security_privacy_hash
 
     findings = validate_work_order(work_order)
     if findings:
@@ -189,6 +193,7 @@ def compile_feature(
         {
             "work_order_id": work_order_id,
             "spec_hash": spec_hash,
+            "security_privacy_hash": security_privacy_hash,
             "by": approval["by"],
             "source": "compile",
         },
@@ -199,6 +204,7 @@ def compile_feature(
         "order_directory": order_directory,
         "work_order_path": order_directory / "work-order.json",
         "spec_hash": spec_hash,
+        "security_privacy_hash": security_privacy_hash,
         "acceptance_criteria": len(criteria),
         "commands": len(commands),
     }

@@ -107,6 +107,19 @@ def grill_order(root: Path) -> Path:
         assert_code(run_cli(root, "grill", "check", "--session", session_id, "--json"), 1)
     )
     spec_hash = checked["spec_hash"]
+    security_hash = checked["security_privacy_hash"]
+    assert_ok(
+        run_cli(
+            root,
+            "grill",
+            "review",
+            "--session",
+            session_id,
+            "--overall",
+            "PASS",
+            "--json",
+        )
+    )
     assert_ok(
         run_cli(
             root,
@@ -117,7 +130,7 @@ def grill_order(root: Path) -> Path:
             "--question",
             "q.approval",
             "--answer",
-            f"approve {session_id} {spec_hash}",
+            f"approve {session_id} {spec_hash} {security_hash}",
         )
     )
     checked = json_stdout(
@@ -136,6 +149,8 @@ def grill_order(root: Path) -> Path:
                 "Kai",
                 "--confirm-hash",
                 spec_hash,
+                "--confirm-security-hash",
+                security_hash,
                 "--json",
             )
         )
@@ -245,6 +260,7 @@ def test_grill_to_verified_contract(tmp_path: Path) -> None:
     assert ledger.is_file()
     assert verify_ledger(ledger) == []
     assert [entry["event"] for entry in events(ledger)] == [
+        "grill.reviewed",
         "work_order.approved",
         "work_order.handed_off",
         "work_order.verification",

@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from specter.audit import ledger_file
 from specter.errors import CheckFailed, ConfigError
 from specter.grill import (
     build_work_order,
@@ -15,10 +16,17 @@ from specter.grill import (
     load_session,
     next_question,
     record_answer,
+    record_review,
     render_artifacts,
     start_session,
 )
-from specter.work_order import load_work_order, validate_work_order, verify_work_order_hash
+from specter.ledger import events
+from specter.work_order import (
+    load_work_order,
+    validate_work_order,
+    verify_security_privacy_hash,
+    verify_work_order_hash,
+)
 from tests.support import assert_code, assert_ok, json_stdout, run_cli
 
 ANSWERS: dict[str, Any] = {
@@ -89,8 +97,33 @@ def complete_session(
     return load_session(root, session["session_id"])
 
 
-def approve(root: Path, session_id: str, spec_hash: str) -> None:
-    answer(root, session_id, "q.approval", f"approve {session_id} {spec_hash}")
+def approve(root: Path, session_id: str, spec_hash: str, security_privacy_hash: str) -> None:
+    answer(
+        root,
+        session_id,
+        "q.approval",
+        f"approve {session_id} {spec_hash} {security_privacy_hash}",
+    )
+
+
+def review(
+    root: Path,
+    session_id: str,
+    *,
+    overall: str = "PASS",
+    findings: list[dict[str, Any]] | None = None,
+    accepted_by: str | None = None,
+    accepted_reason: str | None = None,
+) -> None:
+    record_review(
+        root,
+        session_id,
+        reviewer="specter-grill-reviewer",
+        overall=overall,
+        findings=findings or [],
+        accepted_by=accepted_by,
+        accepted_reason=accepted_reason,
+    )
 
 
 def test_full_session_finalizes_and_revalidates(tmp_path: Path) -> None:
@@ -102,7 +135,8 @@ def test_full_session_finalizes_and_revalidates(tmp_path: Path) -> None:
     assert any(finding["code"] == "QUESTION_MISSING" for finding in first["findings"])
     assert first["spec_hash"].startswith("sha256:")
 
-    approve(tmp_path, session_id, first["spec_hash"])
+    review(tmp_path, session_id)
+    approve(tmp_path, session_id, first["spec_hash"], first["security_privacy_hash"])
     checked = check_session(tmp_path, session_id)
     assert checked["ok"] is True
     assert not [f for f in checked["findings"] if f["severity"] == "error"]
@@ -112,12 +146,15 @@ def test_full_session_finalizes_and_revalidates(tmp_path: Path) -> None:
         session_id,
         by="Kai",
         confirm_hash=checked["spec_hash"],
+        confirm_security_hash=checked["security_privacy_hash"],
     )
     work_order_path = result["work_order_path"]
     work_order = load_work_order(work_order_path)
     assert validate_work_order(work_order, path=work_order_path) == []
     assert work_order["approval"]["spec_hash"] == checked["spec_hash"]
+    assert work_order["approval"]["security_privacy_hash"] == checked["security_privacy_hash"]
     assert verify_work_order_hash(work_order, tmp_path) is None
+    assert verify_security_privacy_hash(work_order) is None
     assert (result["order_directory"] / "brief.md").is_file()
     assert (result["order_directory"] / "tasks.json").is_file()
     assert (result["order_directory"] / "approval.json").is_file()
@@ -128,6 +165,7 @@ def test_full_session_finalizes_and_revalidates(tmp_path: Path) -> None:
         session_id,
         by="Kai",
         confirm_hash=checked["spec_hash"],
+        confirm_security_hash=checked["security_privacy_hash"],
     )
     assert again["already_approved"] is True
 
@@ -151,7 +189,12 @@ def test_vague_acceptance_criteria_are_warned(tmp_path: Path) -> None:
     )
 
     checked = check_session(tmp_path, session["session_id"])
-    approve(tmp_path, session["session_id"], checked["spec_hash"])
+    approve(
+        tmp_path,
+        session["session_id"],
+        checked["spec_hash"],
+        checked["security_privacy_hash"],
+    )
     checked = check_session(tmp_path, session["session_id"])
 
     assert checked["ok"] is True
@@ -169,13 +212,19 @@ def test_open_question_blocks_finalize(tmp_path: Path) -> None:
             session["session_id"],
             by="Kai",
             confirm_hash=checked["spec_hash"] or "sha256:" + "0" * 64,
+            confirm_security_hash=checked["security_privacy_hash"] or "sha256:" + "0" * 64,
         )
 
 
 def test_wrong_confirm_hash_fails(tmp_path: Path) -> None:
     session = complete_session(tmp_path)
     checked = check_session(tmp_path, session["session_id"])
-    approve(tmp_path, session["session_id"], checked["spec_hash"])
+    approve(
+        tmp_path,
+        session["session_id"],
+        checked["spec_hash"],
+        checked["security_privacy_hash"],
+    )
     checked = check_session(tmp_path, session["session_id"])
     assert checked["ok"] is True
 
@@ -185,7 +234,64 @@ def test_wrong_confirm_hash_fails(tmp_path: Path) -> None:
             session["session_id"],
             by="Kai",
             confirm_hash="sha256:" + "0" * 64,
+            confirm_security_hash=checked["security_privacy_hash"],
         )
+
+
+def test_approval_must_include_security_hash(tmp_path: Path) -> None:
+    session = complete_session(tmp_path)
+    session_id = session["session_id"]
+    checked = check_session(tmp_path, session_id)
+    answer(tmp_path, session_id, "q.approval", f"approve {session_id} {checked['spec_hash']}")
+
+    checked = check_session(tmp_path, session_id)
+
+    assert checked["ok"] is False
+    assert any(
+        finding["code"] == "APPROVAL_SECURITY_HASH_MISSING" for finding in checked["findings"]
+    )
+
+
+def test_security_hash_changes_with_obligations(tmp_path: Path) -> None:
+    session = complete_session(tmp_path)
+    session_id = session["session_id"]
+    first = check_session(tmp_path, session_id)
+
+    answer(
+        tmp_path,
+        session_id,
+        "q.security_privacy",
+        ["Refund responses may leak the full customer record — minimize the payload."],
+    )
+    second = check_session(tmp_path, session_id)
+
+    assert first["security_privacy_hash"] != second["security_privacy_hash"]
+
+
+def test_tampered_security_obligations_fail_verification(tmp_path: Path) -> None:
+    session = complete_session(tmp_path)
+    session_id = session["session_id"]
+    first = check_session(tmp_path, session_id)
+    review(tmp_path, session_id)
+    approve(
+        tmp_path,
+        session_id,
+        first["spec_hash"],
+        first["security_privacy_hash"],
+    )
+    checked = check_session(tmp_path, session_id)
+    finalized = finalize_session(
+        tmp_path,
+        session_id,
+        by="Kai",
+        confirm_hash=checked["spec_hash"],
+        confirm_security_hash=checked["security_privacy_hash"],
+    )
+    work_order = load_work_order(finalized["work_order_path"])
+    work_order["security_privacy"][0]["mitigation"] = "A weaker mitigation."
+
+    with pytest.raises(CheckFailed, match="security/privacy hash mismatch"):
+        verify_security_privacy_hash(work_order)
 
 
 def test_secret_in_an_answer_fails(tmp_path: Path) -> None:
@@ -198,6 +304,121 @@ def test_secret_in_an_answer_fails(tmp_path: Path) -> None:
     checked = check_session(tmp_path, session["session_id"])
 
     assert any(finding["code"] == "SECRET_IN_ANSWER" for finding in checked["findings"])
+
+
+def test_finalize_requires_a_recorded_review(tmp_path: Path) -> None:
+    session = complete_session(tmp_path)
+    session_id = session["session_id"]
+    first = check_session(tmp_path, session_id)
+    approve(
+        tmp_path,
+        session_id,
+        first["spec_hash"],
+        first["security_privacy_hash"],
+    )
+    checked = check_session(tmp_path, session_id)
+    assert checked["ok"] is True
+
+    with pytest.raises(CheckFailed, match="review is not recorded"):
+        finalize_session(
+            tmp_path,
+            session_id,
+            by="Kai",
+            confirm_hash=checked["spec_hash"],
+            confirm_security_hash=checked["security_privacy_hash"],
+        )
+
+
+def test_pass_review_rejects_a_critical_finding(tmp_path: Path) -> None:
+    session = complete_session(tmp_path)
+    with pytest.raises(ConfigError, match="critical finding"):
+        review(
+            tmp_path,
+            session["session_id"],
+            overall="PASS",
+            findings=[{"lens": "security", "severity": "critical", "finding": "..."}],
+        )
+
+
+def test_non_pass_review_requires_owner_acceptance(tmp_path: Path) -> None:
+    session = complete_session(tmp_path)
+    session_id = session["session_id"]
+    first = check_session(tmp_path, session_id)
+
+    with pytest.raises(ConfigError, match="requires --accepted-by"):
+        review(tmp_path, session_id, overall="FAIL")
+
+    review(
+        tmp_path,
+        session_id,
+        overall="FAIL",
+        findings=[
+            {
+                "lens": "security",
+                "severity": "critical",
+                "finding": "The export endpoint has no access rule.",
+            }
+        ],
+        accepted_by="Kai",
+        accepted_reason="The export endpoint ships behind an internal flag.",
+    )
+    approve(
+        tmp_path,
+        session_id,
+        first["spec_hash"],
+        first["security_privacy_hash"],
+    )
+    checked = check_session(tmp_path, session_id)
+    finalized = finalize_session(
+        tmp_path,
+        session_id,
+        by="Kai",
+        confirm_hash=checked["spec_hash"],
+        confirm_security_hash=checked["security_privacy_hash"],
+    )
+    assert finalized["already_approved"] is False
+
+
+def test_stale_review_blocks_finalize(tmp_path: Path) -> None:
+    session = complete_session(tmp_path)
+    session_id = session["session_id"]
+    check_session(tmp_path, session_id)
+    review(tmp_path, session_id)
+
+    answer(
+        tmp_path,
+        session_id,
+        "q.security_privacy",
+        ["Responses may leak the full record — return only the refund identifier."],
+    )
+    changed = check_session(tmp_path, session_id)
+    approve(
+        tmp_path,
+        session_id,
+        changed["spec_hash"],
+        changed["security_privacy_hash"],
+    )
+    checked = check_session(tmp_path, session_id)
+
+    with pytest.raises(CheckFailed, match="review is stale"):
+        finalize_session(
+            tmp_path,
+            session_id,
+            by="Kai",
+            confirm_hash=checked["spec_hash"],
+            confirm_security_hash=checked["security_privacy_hash"],
+        )
+
+
+def test_review_appends_a_ledger_event(tmp_path: Path) -> None:
+    session = complete_session(tmp_path)
+    review(tmp_path, session["session_id"])
+
+    entries = events(ledger_file(tmp_path), ["grill.reviewed"])
+
+    assert len(entries) == 1
+    assert entries[0]["payload"]["overall"] == "PASS"
+    assert entries[0]["payload"]["accepted"] is False
 
 
 def test_unknown_question_is_rejected(tmp_path: Path) -> None:
@@ -217,6 +438,7 @@ def test_ids_and_hashes_are_deterministic(tmp_path: Path) -> None:
     assert first_order["work_order_id"] == second_order["work_order_id"]
     assert render_artifacts(first) == render_artifacts(second)
     assert first_order["approval"]["spec_hash"] == "sha256:" + "0" * 64
+    assert first_order["approval"]["security_privacy_hash"] == "sha256:" + "0" * 64
     assert next_question(first) is not None
 
 
@@ -263,8 +485,21 @@ def test_cli_drives_a_session_and_finalizes(tmp_path: Path) -> None:
     )
     assert checked["ok"] is False
     spec_hash = checked["spec_hash"]
+    security_hash = checked["security_privacy_hash"]
     assert spec_hash.startswith("sha256:")
 
+    assert_ok(
+        run_cli(
+            tmp_path,
+            "grill",
+            "review",
+            "--session",
+            session_id,
+            "--overall",
+            "PASS",
+            "--json",
+        )
+    )
     assert_ok(
         run_cli(
             tmp_path,
@@ -275,7 +510,7 @@ def test_cli_drives_a_session_and_finalizes(tmp_path: Path) -> None:
             "--question",
             "q.approval",
             "--answer",
-            f"approve {session_id} {spec_hash}",
+            f"approve {session_id} {spec_hash} {security_hash}",
         )
     )
     checked = json_stdout(
@@ -295,6 +530,8 @@ def test_cli_drives_a_session_and_finalizes(tmp_path: Path) -> None:
                 "Kai",
                 "--confirm-hash",
                 spec_hash,
+                "--confirm-security-hash",
+                security_hash,
                 "--json",
             )
         )

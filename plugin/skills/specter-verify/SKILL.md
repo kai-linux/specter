@@ -23,9 +23,11 @@ independent review, and the CLI's verification pipeline.
    stop and use `specter-build`.
 2. Dispatch the `reviewer` subagent with a read-only brief: the feature brief,
    design, tasks, changed source files, test files, and evidence paths. Ask it to
-   check acceptance coverage, tests, design adherence, secret patterns, and
-   security; it must write only
-   `.specter/local/features/<slug>/review.json`.
+   check acceptance coverage with a criterion-to-assertion table, test quality,
+   design adherence, evidence integrity, secret patterns, security (including
+   authorization, tenant ownership, and untrusted input), and privacy. It must
+   write only `.specter/local/features/<slug>/review.json`. A privacy result of
+   `N/A` must name the inspected scope and why it does not apply.
 3. Inspect `review.json` for at least one `blocker` finding. If blockers exist,
    stop before verify and report them; do not hide or downgrade them.
 4. Run `specter verify <slug> --json`. Verification runs the configured test

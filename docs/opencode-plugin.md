@@ -1,7 +1,8 @@
 # Opencode plugin
 
 The Opencode bundle turns the `specter` CLI into a guided workflow inside
-[Opencode](https://opencode.ai). It contains thirteen skills and three subagents.
+[Opencode](https://opencode.ai). It contains thirteen skills, four subagents,
+and three starting templates.
 There is no separate TypeScript plugin: the CLI is an external process, and
 Opencode discovers Markdown skills and agents in `.opencode/`.
 
@@ -50,11 +51,19 @@ The installer copies:
     planner.md
     builder.md
     reviewer.md
+    specter-grill-reviewer.md
+  templates/
+    specter/
+      brief.md
+      design.md
+      tasks.json
 ```
 
 It never edits `opencode.json`. It refuses to overwrite existing files unless
-you pass `--force`; existing customisations are therefore safe by default.
-`--target DIR` installs into another project root.
+you pass `--force`; existing customisations are therefore safe by default. The
+templates are starting points for `specter-spec` and `specter-plan`; the CLI
+validators remain authoritative. `--target DIR` installs into another project
+root.
 
 Restart Opencode (or reload its configuration) after installing. Skills and
 agents under `.opencode/` are discovered automatically; no `plugins` entry is
@@ -83,14 +92,17 @@ lowercase kebab-case:
 | `specter-build` | Implement one approved task with red/green evidence |
 | `specter-verify` | Dispatch the reviewer and run verification |
 | `specter-fix` | Up to three targeted repairs after failed verification |
-| `specter-grill` | Interview the intent owner and produce an approved work order |
+| `specter-grill` | Interview the intent owner, record the adversarial review, and produce an approved work order |
 | `specter-compile` | Compile an approved local feature into a work order |
 | `specter-handoff` | Dry-run and execute a tracker handoff |
 | `specter-verify-work-order` | Run the headless post-run gate and report findings |
 
-The three agents are subagents: `planner` (read-only design proposal),
-`builder` (one task, tests first), and `reviewer` (independent, read-only except
-`review.json`). They inherit the session model unless you configure one.
+The four agents are subagents: `planner` (read-only design proposal),
+`builder` (one task, tests first), `reviewer` (independent, read-only except
+`review.json`), and `specter-grill-reviewer` (adversarial, fully read-only
+requirements review). They inherit the session model unless you configure one.
+`specter-grill` dispatches `specter-grill-reviewer`; you normally do not
+invoke it directly.
 
 ## Smoke test in a fresh project
 
@@ -136,6 +148,8 @@ The bundled agents use Opencode's ordered permission lists:
 - `builder`: can edit and run tests, but not use web tools or launch subagents.
 - `reviewer`: shell/web/subagent denied; edit is denied except paths ending in
   `review.json`. It is instructed to change only the feature review file.
+- `specter-grill-reviewer`: edit/shell/web/subagent denied. It only reads the
+  grill session and the repository context, and it never approves a hash.
 
 Permissions are a safety net, not a guarantee that a model follows its prompt.
 The CLI still enforces every gate, task rule, review schema, and verification
@@ -153,6 +167,8 @@ configuration:
 ~/.config/opencode/agents/planner.md
 ~/.config/opencode/agents/builder.md
 ~/.config/opencode/agents/reviewer.md
+~/.config/opencode/agents/specter-grill-reviewer.md
+~/.config/opencode/templates/specter/
 ```
 
 Global precedence follows Opencode's documentation; a project-local copy
@@ -175,6 +191,6 @@ overrides it. `specter` itself must still be on `PATH`.
 
 ## Uninstall
 
-Remove `.opencode/skills/specter-*` and the three agent files. Delete `.specter/local/`
-only if you also want to discard all feature state and evidence. The installer
-does not delete anything.
+Remove `.opencode/skills/specter-*`, the four agent files, and
+`.opencode/templates/specter/`. Delete `.specter/local/` only if you also want to
+discard all feature state and evidence. The installer does not delete anything.

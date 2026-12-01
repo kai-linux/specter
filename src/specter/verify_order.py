@@ -21,6 +21,7 @@ from specter.work_order import (
     artifact_paths,
     load_work_order,
     validate_work_order,
+    verify_security_privacy_hash,
     verify_work_order_hash,
 )
 
@@ -100,6 +101,28 @@ def verify_work_order(
             evidence_out=evidence_out,
         )
     checks.append({"id": "spec_hash", "ok": True, "detail": "approval hash matches the artifacts"})
+
+    try:
+        verify_security_privacy_hash(data)
+    except CheckFailed as exc:
+        checks.append({"id": "security_privacy_hash", "ok": False, "detail": str(exc)})
+        return _finish(
+            data=data,
+            repo=repo,
+            path=path,
+            relative_order=relative_order,
+            checks=checks,
+            commands=commands,
+            evidence=None,
+            evidence_out=evidence_out,
+        )
+    checks.append(
+        {
+            "id": "security_privacy_hash",
+            "ok": True,
+            "detail": "security/privacy hash matches the approved obligations",
+        }
+    )
 
     evidence = _load_evidence(evidence_path)
     raw_plan = data.get("test_plan")

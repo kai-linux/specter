@@ -46,6 +46,8 @@ mkdir -p wheel-smoke
 wheel-venv/bin/specter install-plugin --target wheel-smoke
 test -f wheel-smoke/.opencode/skills/specter-verify/SKILL.md
 test -f wheel-smoke/.opencode/agents/reviewer.md
+test -f wheel-smoke/.opencode/agents/specter-grill-reviewer.md
+test -f wheel-smoke/.opencode/templates/specter/brief.md
 ```
 
 Verify the sdist can rebuild the wheel:

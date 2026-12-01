@@ -101,17 +101,22 @@ You are executing an approved Specter work order. Do not change the acceptance
 criteria, scope, or test plan. Do not ask questions; if the work order is
 ambiguous, write an escalated result file and stop.
 
-1. Read the work order and the spec bundle from the worktree. Verify the spec hash.
+1. Read the work order and the spec bundle from the worktree. Verify the spec
+   hash and the security/privacy hash.
 2. Run the red test command before changing implementation code. Record the command,
    exit code, and output.
 3. Implement only the approved scope. Do not weaken, skip, or delete tests.
 4. Run the green test command. Record the command, exit code, and output.
 5. Run the configured lint/verify commands.
-6. Write the result file with the TDD evidence and the acceptance-criteria mapping.
+6. Address every `security_privacy` (`SP-*`) item, or escalate if a mitigation
+   is not implementable within the approved scope.
+7. Write the result file with the TDD evidence, the acceptance-criteria
+   mapping, and a note for each `SP-*` item.
 ```
 
-The execution layer must reject a result that lacks a red run, a green run, or a
-mapping for every acceptance criterion. The agent's own prose is not evidence.
+The execution layer must reject a result that lacks a red run, a green run, a
+mapping for every acceptance criterion, or an unaddressed high-severity
+`SP-*` item. The agent's own prose is not evidence.
 
 ## 4. Post-run gate
 
@@ -127,7 +132,7 @@ specter verify-work-order \
 
 The verifier must:
 
-- verify the spec hash;
+- verify the spec hash and the security/privacy hash;
 - run every approved command fresh, argv-only, with a timeout;
 - check the red/green evidence and timestamps;
 - check that every acceptance criterion maps to a command or test;

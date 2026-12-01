@@ -23,7 +23,7 @@ pointer.
   space.
 - The branch pattern and PR target from the order.
 
-If the work order is not approved, or its spec hash does not match the
+If the work order is not approved, or its spec or security/privacy hash does not match the
 artifacts, stop before any tracker call.
 
 ## Exact CLI calls
@@ -61,7 +61,7 @@ specter handoff --work-order <order>/work-order.json --repo . \
 Stop and report when:
 
 - the work order is missing, invalid, or not approved;
-- the spec hash does not match the artifacts;
+- the spec hash or security/privacy hash does not match the approved values;
 - the required tracker environment variables are missing;
 - the dry-run payload lacks the pointer block or contains the wrong hash;
 - the tracker returns a status code or field error;

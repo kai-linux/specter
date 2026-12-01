@@ -7,7 +7,12 @@ from pathlib import Path
 
 from specter.compile import acceptance_criteria, section_bullets
 from specter.errors import CheckFailed
-from specter.work_order import load_work_order, validate_work_order, verify_work_order_hash
+from specter.work_order import (
+    compute_security_privacy_hash,
+    load_work_order,
+    validate_work_order,
+    verify_work_order_hash,
+)
 from tests.support import (
     assert_code,
     assert_ok,
@@ -59,6 +64,10 @@ def test_compile_writes_a_valid_order(tmp_path: Path) -> None:
     work_order = load_work_order(order_path)
     assert validate_work_order(work_order, path=order_path) == []
     assert work_order["approval"]["spec_hash"] == payload["spec_hash"]
+    assert work_order["approval"]["security_privacy_hash"] == payload["security_privacy_hash"]
+    assert work_order["approval"]["security_privacy_hash"] == compute_security_privacy_hash(
+        work_order
+    )
     assert verify_work_order_hash(work_order, tmp_path) is None
     assert work_order["test_plan"]["commands"][0]["argv"] == ["pytest", "-q"]
     assert work_order["artifacts"]["test_plan"].endswith("test-plan.json")

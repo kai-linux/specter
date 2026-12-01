@@ -59,6 +59,18 @@ runtime code:
 The MIT license text in `LICENSE` is the standard template, not code from
 another delivery tool.
 
+## Later adaptations
+
+- 2026-12-01: At the owner's direction, adapted selected judgment-heavy prompt
+  material from the owner's earlier private implementation: the
+  adversarial requirements-review lenses, the security/privacy depth of the
+  independent reviewer, the evidence operator procedure, concise
+  brief/design/task templates, and the grill coverage and question-discipline
+  categories. The text is re-expressed for Specter's contract layer; no
+  internal paths, enterprise workflow, or source code from that implementation
+  is included. The statements above describe the initial independent build and
+  remain historically accurate.
+
 ## Decision log
 
 - 2026-12-01: Bootstrapped the repository, package layout, hatchling build
@@ -110,6 +122,16 @@ another delivery tool.
   implementation. The checked-in example validates structurally; artifact hash
   matching is the verifier's separate gate.
 
+- 2026-12-01: Ported selected requirements and review methodology from the
+  owner's earlier private implementation at the owner's direction:
+  added the read-only `specter-grill-reviewer` subagent and wired it into the
+  grill, deepened the independent reviewer's security/privacy checks, added
+  `docs/evidence.md`, added brief/design/task templates to the plugin bundle,
+  and documented the grill coverage categories and follow-up budget. Bundle
+  counts changed to thirteen skills, four agents, and three templates. Added
+  the separate `approval.security_privacy_hash`, a recorded adversarial grill
+  review bound to both hashes, and a `grill.reviewed` ledger event.
+
 ## Local verification
 
 Environment: macOS, CPython 3.12.16, virtual environment created with
@@ -131,8 +153,10 @@ python -m venv /tmp/specter-wheel-venv
 ```
 
 The wheel was also smoke-tested for `init`, `new`, `status`, `install-plugin`,
-and `work-order validate`; the bundled thirteen skills, three agents, and
-`specter/schemas/work-order.schema.json` were present in the built wheel. The
+and `work-order validate`; the bundled thirteen skills, three agents (the
+initial build), and `specter/schemas/work-order.schema.json` were present in the
+built wheel. The current bundle adds the grill reviewer and three templates; see
+the decision log. The
 sdist contains the schema at `schemas/work-order.schema.json`.
 
 ## Residual verification notes

@@ -140,6 +140,7 @@
     "by": "Kai",
     "at": "2026-12-01T09:45:00Z",
     "spec_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "security_privacy_hash": "sha256:33d3ff9596b4c9c244d9724ae90749e5510a905168425ef5ecd2c844987722b5",
     "hash_algorithm": "sha256"
   },
   "artifacts": {

@@ -17,6 +17,7 @@ from specter.util import utc_now, write_json
 from specter.work_order import (
     load_work_order,
     validate_work_order,
+    verify_security_privacy_hash,
     verify_work_order_hash,
 )
 
@@ -53,6 +54,7 @@ def run_handoff(
             f"work order is invalid: {first['code']} at {first['path']}: {first['message']}"
         )
     verify_work_order_hash(work_order, repo)
+    verify_security_privacy_hash(work_order)
 
     handoff = work_order.get("handoff")
     if not isinstance(handoff, dict):
@@ -111,6 +113,7 @@ def run_handoff(
             "item_url": item.url,
             "dry_run": effective_dry_run,
             "spec_hash": work_order["approval"]["spec_hash"],
+            "security_privacy_hash": work_order["approval"]["security_privacy_hash"],
         },
     )
     return {

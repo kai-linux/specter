@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Replace with one small, imperative task",
+      "status": "todo",
+      "depends_on": [],
+      "acceptance": [
+        "Given a defined starting state, when the task behavior runs, then an observable result proves it."
+      ]
+    }
+  ]
+}

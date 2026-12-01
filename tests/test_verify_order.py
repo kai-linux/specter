@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from specter.util import sha256_bytes
-from specter.work_order import compute_spec_hash
+from specter.work_order import compute_security_privacy_hash, compute_spec_hash
 from tests.support import assert_code, assert_ok, json_stdout, run_cli
 
 TEST_FILE = "tests/test_price.py"
@@ -89,6 +89,7 @@ def build_order(
         {name: repo / path for name, path in work_order["artifacts"].items()},
     )
     work_order["approval"]["spec_hash"] = approval_hash or digest
+    work_order["approval"]["security_privacy_hash"] = compute_security_privacy_hash(work_order)
     order_path = order_dir / "work-order.json"
     order_path.write_text(json.dumps(work_order, indent=2) + "\n", encoding="utf-8")
     return order_path, work_order
@@ -287,6 +288,28 @@ def test_artifact_path_escape_fails(tmp_path: Path) -> None:
     valid = next(check for check in payload["checks"] if check["id"] == "work_order_valid")
     assert valid["ok"] is False
     assert "escapes" in valid["detail"] or "unsafe" in valid["detail"].lower()
+
+
+def test_tampered_security_obligations_fail(tmp_path: Path) -> None:
+    order, work_order = build_order(tmp_path)
+    work_order["security_privacy"] = [
+        {
+            "id": "SP-1",
+            "concern": "Refund responses may leak a customer identifier.",
+            "mitigation": "Authorize by customer and test the denial path.",
+            "severity": "high",
+        }
+    ]
+    order.write_text(json.dumps(work_order, indent=2) + "\n", encoding="utf-8")
+    evidence = write_evidence(tmp_path / "evidence.json", work_order)
+    out = tmp_path / "verification.json"
+
+    result = assert_code(run_gate(tmp_path, order, evidence=evidence, evidence_out=out), 1)
+
+    payload = json.loads(result.stdout)
+    check = next(check for check in payload["checks"] if check["id"] == "security_privacy_hash")
+    assert check["ok"] is False
+    assert "mismatch" in check["detail"]
 
 
 def test_wrong_spec_hash_fails(tmp_path: Path) -> None:

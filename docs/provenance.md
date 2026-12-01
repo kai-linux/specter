@@ -40,6 +40,15 @@ places. At the owner's direction the plugin target is Opencode; the plan text
 and deliverables were updated to Opencode conventions. No Claude Code files are
 produced.
 
+## Later adaptations
+
+- 2026-12-01: At the owner's direction, adapted selected prompt material from
+  the owner's earlier private implementation for adversarial
+  requirements review, security/privacy review depth, evidence operations,
+  templates, and grill question discipline. The text is re-expressed for
+  Specter; no source code or internal paths from that implementation are
+  included.
+
 ## Third-party code
 
 No third-party runtime code is vendored, bundled, or required. The CLI uses the
@@ -106,6 +115,14 @@ from another delivery tool.
   independent file/Jira/Confluence/code-host handoff adapters. No upstream
   source code was vendored; licenses and notices are in
   `plugin/THIRD_PARTY_NOTICES.md`.
+
+- 2026-12-01: Ported selected requirements and review methodology from the
+  owner's earlier private implementation at the owner's direction:
+  `specter-grill-reviewer`, deeper reviewer security/privacy checks,
+  `docs/evidence.md`, plugin templates, and grill coverage discipline. Bundle
+  counts are now thirteen skills, four agents, and three templates. Added the
+  separate `approval.security_privacy_hash`, a recorded adversarial grill
+  review bound to both hashes, and a `grill.reviewed` ledger event.
 
 ## Verification on the implementation machine
 

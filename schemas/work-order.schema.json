@@ -365,7 +365,7 @@
     "approval": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["by", "at", "spec_hash"],
+      "required": ["by", "at", "spec_hash", "security_privacy_hash"],
       "properties": {
         "by": {
           "type": "string",
@@ -376,6 +376,10 @@
           "format": "date-time"
         },
         "spec_hash": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "security_privacy_hash": {
           "type": "string",
           "pattern": "^sha256:[a-f0-9]{64}$"
         },
