@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from specter.audit import record_event
 from specter.contract import grill_session_dir, grill_sessions_dir, order_dir
 from specter.errors import CheckFailed, ConfigError
 from specter.redact import find_secrets
@@ -461,6 +462,17 @@ def finalize_session(
     session["spec_hash"] = computed
     session["work_order_id"] = work_order["work_order_id"]
     save_session(root, session)
+    record_event(
+        root,
+        "work_order.approved",
+        {
+            "work_order_id": work_order["work_order_id"],
+            "spec_hash": computed,
+            "session_id": session_id,
+            "by": approver,
+            "source": "grill",
+        },
+    )
     return _finalize_summary(root, session, computed, already=False)
 
 

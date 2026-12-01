@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from specter.audit import record_event
 from specter.config import load_config
 from specter.errors import CheckFailed, ConfigError
 from specter.paths import feature_dir, validate_slug
@@ -182,6 +183,16 @@ def compile_feature(
         atomic_write_text(order_directory / filename, contents.decode("utf-8"))
     write_json(order_directory / "spec-bundle.json", _spec_bundle(work_order, artifacts))
     write_json(order_directory / "work-order.json", work_order)
+    record_event(
+        root,
+        "work_order.approved",
+        {
+            "work_order_id": work_order_id,
+            "spec_hash": spec_hash,
+            "by": approval["by"],
+            "source": "compile",
+        },
+    )
 
     return {
         "work_order_id": work_order_id,

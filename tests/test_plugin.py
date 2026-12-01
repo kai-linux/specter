@@ -18,17 +18,20 @@ SKILL_IDS = {
     "specter-verify",
     "specter-fix",
     "specter-grill",
+    "specter-compile",
+    "specter-handoff",
+    "specter-verify-work-order",
 }
 AGENT_NAMES = {"planner", "builder", "reviewer"}
 
 
-def test_bundle_has_ten_skills_and_three_agents() -> None:
+def test_bundle_has_thirteen_skills_and_three_agents() -> None:
     entries = collect_bundle()
     skills = {entry.destination.parent.name for entry in entries if entry.kind == "skill"}
     agents = {entry.destination.stem for entry in entries if entry.kind == "agent"}
     assert skills == SKILL_IDS
     assert agents == AGENT_NAMES
-    assert len(entries) == 13
+    assert len(entries) == 16
 
 
 def test_every_skill_states_the_required_sections() -> None:
@@ -76,9 +79,9 @@ def test_bundle_has_no_claude_specific_files() -> None:
 
 def test_install_plugin_defaults_to_current_directory(tmp_path: Path) -> None:
     payload = json_stdout(assert_ok(run_cli(tmp_path, "install-plugin", "--json")))
-    assert payload["skills"] == 10
+    assert payload["skills"] == 13
     assert payload["agents"] == 3
-    assert len(payload["installed"]) == 13
+    assert len(payload["installed"]) == 16
     for skill_id in SKILL_IDS:
         assert (tmp_path / ".opencode" / "skills" / skill_id / "SKILL.md").is_file()
     for agent in AGENT_NAMES:
@@ -90,7 +93,7 @@ def test_install_plugin_is_idempotent(tmp_path: Path) -> None:
     assert_ok(run_cli(tmp_path, "install-plugin"))
     payload = json_stdout(assert_ok(run_cli(tmp_path, "install-plugin", "--json")))
     assert payload["installed"] == []
-    assert len(payload["unchanged"]) == 13
+    assert len(payload["unchanged"]) == 16
 
 
 def test_install_plugin_refuses_conflicts_without_force(tmp_path: Path) -> None:

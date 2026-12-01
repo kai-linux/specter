@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from specter.audit import record_event
 from specter.errors import CheckFailed, ConfigError
 from specter.handoff.base import HandoffError, Tracker, WorkItem, marker_block
 from specter.handoff.codehost import branch_plan
@@ -99,6 +100,18 @@ def run_handoff(
         plan=plan,
         work_order_id=work_order_id,
         page_url=page_url,
+    )
+    record_event(
+        repo,
+        "work_order.handed_off",
+        {
+            "work_order_id": work_order_id,
+            "tracker": tracker_name,
+            "item_key": item.key,
+            "item_url": item.url,
+            "dry_run": effective_dry_run,
+            "spec_hash": work_order["approval"]["spec_hash"],
+        },
     )
     return {
         "tracker": tracker_name,

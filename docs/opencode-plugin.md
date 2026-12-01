@@ -1,7 +1,7 @@
 # Opencode plugin
 
 The Opencode bundle turns the `specter` CLI into a guided workflow inside
-[Opencode](https://opencode.ai). It contains ten skills and three subagents.
+[Opencode](https://opencode.ai). It contains thirteen skills and three subagents.
 There is no separate TypeScript plugin: the CLI is an external process, and
 Opencode discovers Markdown skills and agents in `.opencode/`.
 
@@ -42,6 +42,10 @@ The installer copies:
     specter-build/SKILL.md
     specter-verify/SKILL.md
     specter-fix/SKILL.md
+    specter-grill/SKILL.md
+    specter-compile/SKILL.md
+    specter-handoff/SKILL.md
+    specter-verify-work-order/SKILL.md
   agents/
     planner.md
     builder.md
@@ -80,6 +84,9 @@ lowercase kebab-case:
 | `specter-verify` | Dispatch the reviewer and run verification |
 | `specter-fix` | Up to three targeted repairs after failed verification |
 | `specter-grill` | Interview the intent owner and produce an approved work order |
+| `specter-compile` | Compile an approved local feature into a work order |
+| `specter-handoff` | Dry-run and execute a tracker handoff |
+| `specter-verify-work-order` | Run the headless post-run gate and report findings |
 
 The three agents are subagents: `planner` (read-only design proposal),
 `builder` (one task, tests first), and `reviewer` (independent, read-only except

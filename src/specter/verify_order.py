@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from specter.audit import record_event
 from specter.errors import CheckFailed, ConfigError
 from specter.redact import find_secrets
 from specter.runner import run_command
@@ -509,4 +510,14 @@ def _finish(
         target.parent.mkdir(parents=True, exist_ok=True)
         write_json(target, result)
         result["evidence_out"] = str(target)
+    record_event(
+        repo,
+        "work_order.verification",
+        {
+            "work_order_id": result["work_order_id"],
+            "spec_hash": result["spec_hash"],
+            "gate": result["gate"],
+            "failed_checks": [check["id"] for check in checks if not check["ok"]],
+        },
+    )
     return result

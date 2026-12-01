@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 from specter import __version__
+from specter.audit import ledger_file
 from specter.brief import brief_issues
 from specter.compile import compile_feature
 from specter.config import load_config
@@ -55,6 +56,7 @@ from specter.grill import (
     progress as grill_progress,
 )
 from specter.handoff import run_handoff
+from specter.ledger import verify_ledger
 from specter.paths import (
     display_path,
     ensure_within,
@@ -311,6 +313,15 @@ def build_parser() -> argparse.ArgumentParser:
     verify_parser.add_argument("slug")
     _add_json(verify_parser)
     verify_parser.set_defaults(handler=_cmd_verify)
+
+    ledger_parser = subparsers.add_parser("ledger", help="inspect the audit ledger")
+    ledger_subparsers = ledger_parser.add_subparsers(
+        dest="ledger_command", required=True, metavar="verify"
+    )
+    ledger_verify = ledger_subparsers.add_parser("verify", help="verify the hash chain")
+    ledger_verify.add_argument("--path", help="ledger file (default: .specter/ledger.jsonl)")
+    _add_json(ledger_verify)
+    ledger_verify.set_defaults(handler=_cmd_ledger_verify)
 
     verify_order_parser = subparsers.add_parser(
         "verify-work-order", help="run the headless post-run verification gate"
@@ -1158,6 +1169,30 @@ def _cmd_grill_finalize(args: argparse.Namespace, _command_args: list[str]) -> i
         human=human,
     )
     return 0
+
+
+def _cmd_ledger_verify(args: argparse.Namespace, _command_args: list[str]) -> int:
+    root = contract_root(Path.cwd())
+    path = ledger_file(root) if not args.path else Path(args.path).expanduser()
+    if not path.is_absolute():
+        path = Path.cwd() / path
+    path = path.resolve()
+    findings = verify_ledger(path)
+    payload = {
+        "ok": not findings,
+        "path": display_path(path, root),
+        "findings": findings,
+    }
+    if findings:
+        human = [f"Ledger verification failed: {path}"]
+        human.extend(
+            f"  {finding['code']} line {finding['line']}: {finding['message']}"
+            for finding in findings
+        )
+    else:
+        human = [f"Ledger is consistent: {path}"]
+    _emit(payload, json_mode=args.json, human=human)
+    return 0 if not findings else 1
 
 
 def _cmd_verify_work_order(args: argparse.Namespace, _command_args: list[str]) -> int:

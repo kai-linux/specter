@@ -131,6 +131,7 @@ it, so no state is silently overwritten.
 | `specter compile --feature SLUG ...` | Compile an approved local feature into `.specter/orders/<id>/`. |
 | `specter handoff --work-order FILE --repo PATH ...` | Validate an order and dry-run or create its tracker item. |
 | `specter verify-work-order --work-order FILE --repo PATH --evidence-out FILE` | Headless post-run gate; writes `verification.json`. |
+| `specter ledger verify [--path FILE] [--json]` | Verify the hash-chained audit ledger. |
 
 Every command that reports structured data also accepts `--json` (place it
 before `--` for `run`). JSON output is stable and intended for agents.
@@ -171,6 +172,22 @@ specter compile --feature add-discount --owner kai \
 credentials from `JIRA_*` and `CONFLUENCE_*` environment variables and never
 write them to disk. `verify-work-order` runs the approved commands fresh and
 writes a machine-readable `verification.json`.
+
+## Audit ledger
+
+Approvals, handoffs, and verification results append hash-chained events to
+`.specter/ledger.jsonl`:
+
+- `work_order.approved` — grill or compile approval, with the spec hash;
+- `work_order.handed_off` — tracker, item, and dry-run flag;
+- `work_order.verification` — gate outcome and failed check IDs.
+
+```bash
+specter ledger verify --json
+```
+
+The ledger stores identifiers, hashes, and outcomes only; it never stores spec
+bodies, credentials, or command output. A broken chain is a hard failure.
 
 ## Artifacts
 
@@ -218,7 +235,7 @@ specter init
 specter install-plugin
 ```
 
-This writes ten skills and three agents under `.opencode/`; it is the only
+This writes thirteen skills and three agents under `.opencode/`; it is the only
 command that writes outside `.specter/local/`, and it refuses to overwrite existing
 files unless `--force` is passed. See
 [docs/opencode-plugin.md](docs/opencode-plugin.md) for discovery, invocation,

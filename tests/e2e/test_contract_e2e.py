@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from specter.ledger import events, verify_ledger
 from tests.support import (
     assert_code,
     assert_ok,
@@ -240,6 +241,16 @@ def test_grill_to_verified_contract(tmp_path: Path) -> None:
     assert (order.parent / "handoff.json").is_file()
     assert (tmp_path / TEST_PATH).is_file()
 
+    ledger = tmp_path / ".specter" / "ledger.jsonl"
+    assert ledger.is_file()
+    assert verify_ledger(ledger) == []
+    assert [entry["event"] for entry in events(ledger)] == [
+        "work_order.approved",
+        "work_order.handed_off",
+        "work_order.verification",
+    ]
+    assert json_stdout(assert_ok(run_cli(tmp_path, "ledger", "verify", "--json")))["ok"] is True
+
     # A test file changed after the green run is a gate failure.
     (tmp_path / TEST_PATH).write_text(
         (tmp_path / TEST_PATH).read_text(encoding="utf-8") + "\n# changed after green\n",
@@ -248,6 +259,8 @@ def test_grill_to_verified_contract(tmp_path: Path) -> None:
     changed = json_stdout(assert_code(verify(tmp_path, order, evidence, out), 1))
     integrity = next(check for check in changed["checks"] if check["id"] == "test_integrity")
     assert integrity["ok"] is False
+    assert events(ledger)[-1]["event"] == "work_order.verification"
+    assert events(ledger)[-1]["payload"]["gate"] == "fail"
 
 
 def test_grill_contract_rejects_green_only(tmp_path: Path) -> None:
@@ -301,3 +314,6 @@ def test_compile_to_verified_contract(tmp_path: Path) -> None:
         assert_ok(verify(tmp_path, order, evidence, tmp_path / "compile-verification.json"))
     )
     assert payload["gate"] == "pass"
+    ledger = tmp_path / ".specter" / "ledger.jsonl"
+    approved = [entry for entry in events(ledger) if entry["event"] == "work_order.approved"]
+    assert approved and approved[-1]["payload"]["source"] == "compile"

@@ -230,6 +230,25 @@ record.
 
 Exit codes: `0` verified, `1` gate failure, `2` usage/config, `3` internal.
 
+## Audit ledger
+
+Approval, handoff, and verification append hash-chained entries to
+`.specter/ledger.jsonl`:
+
+| Event | Written by | Payload |
+|---|---|---|
+| `work_order.approved` | `grill finalize` or `compile` | work-order id, spec hash, approver, source |
+| `work_order.handed_off` | `handoff` | tracker, item key/URL, dry-run flag |
+| `work_order.verification` | `verify-work-order` | gate result and failed check IDs |
+
+```bash
+specter ledger verify --json
+```
+
+Each entry commits to the previous entry's hash. The ledger does not contain
+spec bodies, credentials, or raw command output. A broken chain, missing
+approval, or mismatch between the ledger and the order hash is a failure.
+
 ## Validation rules
 
 A work order is valid only when:
